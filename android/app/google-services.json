@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "70809971086",
+    "project_id": "wearcover",
+    "storage_bucket": "wearcover.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:70809971086:android:8b3be89e6d5cffc0501cdf",
+        "android_client_info": {
+          "package_name": "com.example.revestimento_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAfd1F7b6ObSdF7wCfYwhiie9Jtsx6w9Qs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
