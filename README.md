@@ -2,7 +2,6 @@
 
 Aplicação **Flutter Web** integrada ao **Cloud Firestore** e **Firebase Hosting** para controle preditivo de desgaste por ultrassom, rastreabilidade por CPF (`EECCSSAA`), geração de relatórios técnicos e análise histórica de trocas de revestimentos de britadores (`BR-01` a `BR-04`).
 
-🌐 **Produção:** [https://wearcover.web.app](https://wearcover.web.app)
 
 ---
 
