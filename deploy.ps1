@@ -18,7 +18,7 @@ if ($flutterCmd) {
 
 if ($flutterPath) {
     Write-Host "[1/3] Compilando versao de producao Web do Flutter..." -ForegroundColor Yellow
-    & $flutterPath build web --release
+    & $flutterPath build web --release --pwa-strategy=none
     if ($LASTEXITCODE -ne 0) {
         Write-Host "Erro ao compilar o Flutter Web. Abortando deploy." -ForegroundColor Red
         exit $LASTEXITCODE

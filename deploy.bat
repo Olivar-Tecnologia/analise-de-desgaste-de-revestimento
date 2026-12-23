@@ -15,7 +15,7 @@ if %ERRORLEVEL% neq 0 (
 
 if defined FLUTTER_EXE (
     echo [1/3] Compilando Flutter Web em modo release...
-    call %FLUTTER_EXE% build web --release
+    call %FLUTTER_EXE% build web --release --pwa-strategy=none
     if %ERRORLEVEL% neq 0 (
         echo Erro na compilacao do Flutter Web.
         pause
