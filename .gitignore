@@ -57,6 +57,7 @@ deploy.bat
 deploy.ps1
 /firebase.json
 .github
+.firebaserc
 
 # OS & Editor files
 .vscode/
