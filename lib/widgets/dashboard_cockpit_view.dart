@@ -3,14 +3,18 @@ import 'package:intl/intl.dart';
 import '../models/calculo_resultado.dart';
 import '../models/ciclo_revestimento.dart';
 import '../models/equipamento.dart';
+import '../models/evento_mandibula.dart';
 import '../models/medicao.dart';
+import '../models/registro_troca.dart';
 import '../services/calculo_service.dart';
+import '../services/predicao_mandibula_service.dart';
 import '../theme/app_theme.dart';
 import 'grafico_desgaste.dart';
 
 class DashboardCockpitView extends StatefulWidget {
   final List<Equipamento> equipamentos;
   final List<CicloRevestimento> ciclos;
+  final List<RegistroTroca> historicoTrocas;
   final Function(String equipamentoId) onVerDetalhesEquipamento;
   final Function(Equipamento equip, List<CicloRevestimento> ciclosDoEquip) onAbrirModalRelatorio;
   final Function(Equipamento equip)? onAtualizarHorimetro;
@@ -19,6 +23,7 @@ class DashboardCockpitView extends StatefulWidget {
     super.key,
     required this.equipamentos,
     required this.ciclos,
+    this.historicoTrocas = const [],
     required this.onVerDetalhesEquipamento,
     required this.onAbrirModalRelatorio,
     this.onAtualizarHorimetro,
@@ -44,6 +49,8 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
     final Map<String, List<CicloRevestimento>> ciclosPorEquip = {};
     final Map<String, List<CalculoCicloResultado>> resultadosPorEquip = {};
     final Map<String, CalculoCicloResultado?> gargaloPorEquip = {};
+    final Map<String, List<PredicaoMandibulaResultado>> predicoesMandibulaPorEquip = {};
+    final Map<String, PredicaoMandibulaResultado?> gargaloMandibulaPorEquip = {};
 
     for (final equip in widget.equipamentos) {
       final ativos = widget.ciclos
@@ -51,34 +58,75 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
           .toList();
       ciclosPorEquip[equip.id] = ativos;
 
-      final resultados = ativos.map((c) => CalculoService.calcularCiclo(c)).toList();
-      resultadosPorEquip[equip.id] = resultados;
+      if (equip.tipo == TipoEquipamento.mandibula) {
+        final preds = ativos
+            .map((c) => PredicaoMandibulaService.calcular(
+                  ciclo: c,
+                  historicoTrocas: widget.historicoTrocas,
+                  regimeHorasDia: _regimeHorasDia,
+                ))
+            .toList();
+        predicoesMandibulaPorEquip[equip.id] = preds;
+        resultadosPorEquip[equip.id] = [];
 
-      CalculoCicloResultado? gargalo;
-      double? menorHoras;
-      for (final res in resultados) {
-        if (res.horasRestantes != null) {
-          if (menorHoras == null || res.horasRestantes! < menorHoras) {
-            menorHoras = res.horasRestantes;
-            gargalo = res;
+        PredicaoMandibulaResultado? gargaloM;
+        double? menorHorasM;
+        for (final p in preds) {
+          if (p.horasRestantes != null) {
+            if (menorHorasM == null || p.horasRestantes! < menorHorasM) {
+              menorHorasM = p.horasRestantes;
+              gargaloM = p;
+            }
           }
         }
+        gargaloMandibulaPorEquip[equip.id] = gargaloM;
+        gargaloPorEquip[equip.id] = null;
+      } else {
+        final resultados = ativos.map((c) => CalculoService.calcularCiclo(c)).toList();
+        resultadosPorEquip[equip.id] = resultados;
+        predicoesMandibulaPorEquip[equip.id] = [];
+        gargaloMandibulaPorEquip[equip.id] = null;
+
+        CalculoCicloResultado? gargalo;
+        double? menorHoras;
+        for (final res in resultados) {
+          if (res.horasRestantes != null) {
+            if (menorHoras == null || res.horasRestantes! < menorHoras) {
+              menorHoras = res.horasRestantes;
+              gargalo = res;
+            }
+          }
+        }
+        gargaloPorEquip[equip.id] = gargalo;
       }
-      gargaloPorEquip[equip.id] = gargalo;
     }
 
-    // Identificar a próxima parada global de toda a planta
-    CalculoCicloResultado? proximaParadaGlobal;
+    // Identificar a próxima parada global de toda a planta (cônicos + BR-01)
+    CicloRevestimento? cicloProximaParadaGlobal;
     Equipamento? equipProximaParada;
     double? menorHorasGlobal;
+    DateTime? dataBaseProximaParada;
+    String? pontoCriticoGlobal;
 
     for (final equip in widget.equipamentos) {
       final gargalo = gargaloPorEquip[equip.id];
       if (gargalo != null && gargalo.horasRestantes != null) {
         if (menorHorasGlobal == null || gargalo.horasRestantes! < menorHorasGlobal) {
           menorHorasGlobal = gargalo.horasRestantes;
-          proximaParadaGlobal = gargalo;
+          cicloProximaParadaGlobal = gargalo.ciclo;
           equipProximaParada = equip;
+          dataBaseProximaParada = gargalo.ciclo.ultimaMedicao?.data;
+          pontoCriticoGlobal = gargalo.pontoCritico;
+        }
+      }
+      final gargaloM = gargaloMandibulaPorEquip[equip.id];
+      if (gargaloM != null && gargaloM.horasRestantes != null) {
+        if (menorHorasGlobal == null || gargaloM.horasRestantes! < menorHorasGlobal) {
+          menorHorasGlobal = gargaloM.horasRestantes;
+          cicloProximaParadaGlobal = gargaloM.ciclo;
+          equipProximaParada = equip;
+          dataBaseProximaParada = gargaloM.dataReferenciaAtual;
+          pontoCriticoGlobal = 'Média histórica (${gargaloM.totalInversoes} inv.)';
         }
       }
     }
@@ -106,7 +154,10 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
         children: [
           // 1. BARRA SUPERIOR DE KPIS GLOBAIS DA PLANTA (COCKPIT EXECUTIVO)
           _buildCockpitHeader(
-            proximaParadaGlobal: proximaParadaGlobal,
+            cicloProximaParada: cicloProximaParadaGlobal,
+            horasProximaParada: menorHorasGlobal,
+            dataBaseProximaParada: dataBaseProximaParada,
+            pontoCriticoGlobal: pontoCriticoGlobal,
             equipProximaParada: equipProximaParada,
             taxaMediaGlobal: taxaMediaGlobal,
             totalEquipamentos: widget.equipamentos.length,
@@ -200,6 +251,8 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
               ciclosAtivos: ciclosDoEquip,
               resultados: resultados,
               resultadoGargalo: gargalo,
+              predicoesMandibula: predicoesMandibulaPorEquip[equip.id] ?? [],
+              gargaloMandibula: gargaloMandibulaPorEquip[equip.id],
               regime: _regimeHorasDia,
               larguraTotal: largura,
             );
@@ -214,7 +267,10 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
   // ───────────────────────────────────────────────────────────────────────────
 
   Widget _buildCockpitHeader({
-    required CalculoCicloResultado? proximaParadaGlobal,
+    required CicloRevestimento? cicloProximaParada,
+    required double? horasProximaParada,
+    required DateTime? dataBaseProximaParada,
+    required String? pontoCriticoGlobal,
     required Equipamento? equipProximaParada,
     required double taxaMediaGlobal,
     required int totalEquipamentos,
@@ -226,17 +282,17 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
     String proxParadaSub = 'Sem paradas iminentes';
     Color proxParadaCor = const Color(0xFF10B981);
 
-    if (proximaParadaGlobal != null &&
+    if (cicloProximaParada != null &&
         equipProximaParada != null &&
-        proximaParadaGlobal.horasRestantes != null) {
-      final double horas = proximaParadaGlobal.horasRestantes!;
+        horasProximaParada != null) {
+      final double horas = horasProximaParada;
       final double dias = horas / _regimeHorasDia;
-      final dataBase = proximaParadaGlobal.ciclo.ultimaMedicao?.data ?? agora;
+      final dataBase = dataBaseProximaParada ?? agora;
       final dtPrev = dataBase.add(Duration(minutes: (dias * 24 * 60).round()));
 
       proxParadaTitulo = '${equipProximaParada.id} · ${_df.format(dtPrev)}';
       proxParadaSub =
-          '${proximaParadaGlobal.ciclo.componenteNome} (${dias.toStringAsFixed(0)} dias restantes)';
+          '${cicloProximaParada.componenteNome} (${dias.toStringAsFixed(0)} dias restantes)';
 
       if (dias < 15) {
         proxParadaCor = const Color(0xFFEF4444);
@@ -247,12 +303,14 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
       }
     }
 
-    final String compCriticoNome = proximaParadaGlobal != null
-        ? '${proximaParadaGlobal.ciclo.componenteNome} (${equipProximaParada?.id})'
+    final String compCriticoNome = cicloProximaParada != null
+        ? '${cicloProximaParada.componenteNome} (${equipProximaParada?.id})'
         : 'Nenhum';
 
-    final String pontoCriticoStr = proximaParadaGlobal?.pontoCritico != null
-        ? 'Ponto Limitante: ${proximaParadaGlobal!.pontoCritico}'
+    final String pontoCriticoStr = pontoCriticoGlobal != null
+        ? (pontoCriticoGlobal.contains('Média')
+            ? pontoCriticoGlobal
+            : 'Ponto Limitante: $pontoCriticoGlobal')
         : 'Operação estável';
 
     final List<Widget> kpiCards = [
@@ -388,6 +446,8 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
     required List<CicloRevestimento> ciclosAtivos,
     required List<CalculoCicloResultado> resultados,
     required CalculoCicloResultado? resultadoGargalo,
+    List<PredicaoMandibulaResultado> predicoesMandibula = const [],
+    PredicaoMandibulaResultado? gargaloMandibula,
     required double regime,
     required double larguraTotal,
   }) {
@@ -397,7 +457,9 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
     // Componente atualmente selecionado no chip do britador para exibição do gráfico
     String? compSelecionado = _componenteSelecionadoPorEquip[equipamento.id];
     if (compSelecionado == null && ciclosAtivos.isNotEmpty) {
-      compSelecionado = resultadoGargalo?.ciclo.componenteCodigo ?? ciclosAtivos.first.componenteCodigo;
+      compSelecionado = isConico
+          ? (resultadoGargalo?.ciclo.componenteCodigo ?? ciclosAtivos.first.componenteCodigo)
+          : (gargaloMandibula?.ciclo.componenteCodigo ?? ciclosAtivos.first.componenteCodigo);
       _componenteSelecionadoPorEquip[equipamento.id] = compSelecionado;
     }
 
@@ -406,17 +468,33 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
       orElse: () => ciclosAtivos.isNotEmpty ? ciclosAtivos.first : _criarCicloPlaceholder(equipamento),
     );
 
-    // Horímetro da última medição do revestimento selecionado
-    final double? horimetroUltimaMedicao =
-        cicloGrafico.ultimaMedicao?.horimetro ?? cicloGrafico.medicaoInicial?.horimetro;
-    final bool isNovo = horimetroUltimaMedicao == null || horimetroUltimaMedicao <= 0;
+    final PredicaoMandibulaResultado? predSelecionada = !isConico && ciclosAtivos.isNotEmpty
+        ? predicoesMandibula
+            .where((p) => p.ciclo.componenteCodigo == cicloGrafico.componenteCodigo)
+            .firstOrNull
+        : null;
+
+    // Horímetro da última medição (cônico) ou último evento/inicial (mandíbula)
+    final double? horimetroUltimaMedicao = isConico
+        ? (cicloGrafico.ultimaMedicao?.horimetro ?? cicloGrafico.medicaoInicial?.horimetro)
+        : (predSelecionada?.horimetroAtual ??
+            cicloGrafico.horimetroInicialTractian ??
+            cicloGrafico.medicaoInicial?.horimetro);
+    final bool isNovo = isConico
+        ? (horimetroUltimaMedicao == null || horimetroUltimaMedicao <= 0)
+        : ((predSelecionada?.horasRodadas ?? 0) <= 0 &&
+            (horimetroUltimaMedicao == null || horimetroUltimaMedicao <= 0));
     final String horimetroExibicao = isNovo ? 'Novo' : '${_nfInt.format(horimetroUltimaMedicao)} h';
     final String compNomeSelecionado = cicloGrafico.componenteNome;
 
     // Cálculos do componente limitante do britador
-    final double? horasRestGargalo = resultadoGargalo?.horasRestantes;
+    final double? horasRestGargalo = isConico
+        ? resultadoGargalo?.horasRestantes
+        : gargaloMandibula?.horasRestantes;
     final double? diasRestGargalo = horasRestGargalo != null ? horasRestGargalo / regime : null;
-    final DateTime dataBaseGargalo = resultadoGargalo?.ciclo.ultimaMedicao?.data ?? agora;
+    final DateTime dataBaseGargalo = isConico
+        ? (resultadoGargalo?.ciclo.ultimaMedicao?.data ?? agora)
+        : (gargaloMandibula?.dataReferenciaAtual ?? agora);
     final DateTime? dataPrevistaTroca = diasRestGargalo != null
         ? dataBaseGargalo.add(Duration(minutes: (diasRestGargalo * 24 * 60).round()))
         : null;
@@ -424,7 +502,11 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
     // Determinar badge de status geral do britador
     Color badgeCor = const Color(0xFF10B981);
     String badgeTexto = 'OPERAÇÃO NORMAL';
-    if (diasRestGargalo != null) {
+    if (!isConico &&
+        gargaloMandibula?.ultimoFechamento?.statusFechamento == StatusFechamento.semCurso) {
+      badgeCor = const Color(0xFFEF4444);
+      badgeTexto = 'CRÍTICO (SEM CURSO 3.1/2")';
+    } else if (diasRestGargalo != null) {
       if (diasRestGargalo < 15) {
         badgeCor = const Color(0xFFEF4444);
         badgeTexto = 'CRÍTICO (< 15 DIAS)';
@@ -478,14 +560,22 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
                     ciclosAtivos: ciclosAtivos,
                     resultados: resultados,
                     resultadoGargalo: resultadoGargalo,
+                    gargaloMandibula: gargaloMandibula,
                     compSelecionado: compSelecionado,
                   ),
                 ),
                 const SizedBox(width: 14),
 
-                // Coluna 3: Gráfico em Linha de Perfil de Espessura
+                // Coluna 3: Gráfico em Linha (cônicos) ou Painel Mandíbula (BR-01)
                 Expanded(
-                  child: _buildColunaGraficoLinha(cicloGrafico),
+                  child: isConico
+                      ? _buildColunaGraficoLinha(cicloGrafico)
+                      : _buildColunaMandibulasLista(
+                          predicoesMandibula: predicoesMandibula,
+                          gargaloMandibula: gargaloMandibula,
+                          cicloFallback: cicloGrafico,
+                          regime: regime,
+                        ),
                 ),
                 const SizedBox(width: 14),
 
@@ -527,6 +617,7 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
                             ciclosAtivos: ciclosAtivos,
                             resultados: resultados,
                             resultadoGargalo: resultadoGargalo,
+                            gargaloMandibula: gargaloMandibula,
                             compSelecionado: compSelecionado,
                           ),
                         ),
@@ -536,7 +627,17 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Expanded(flex: 3, child: _buildColunaGraficoLinha(cicloGrafico)),
+                        Expanded(
+                          flex: 3,
+                          child: isConico
+                              ? _buildColunaGraficoLinha(cicloGrafico)
+                              : _buildColunaMandibulasLista(
+                                  predicoesMandibula: predicoesMandibula,
+                                  gargaloMandibula: gargaloMandibula,
+                                  cicloFallback: cicloGrafico,
+                                  regime: regime,
+                                ),
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           flex: 2,
@@ -571,10 +672,18 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
                       ciclosAtivos: ciclosAtivos,
                       resultados: resultados,
                       resultadoGargalo: resultadoGargalo,
+                      gargaloMandibula: gargaloMandibula,
                       compSelecionado: compSelecionado,
                     ),
                     const SizedBox(height: 10),
-                    _buildColunaGraficoLinha(cicloGrafico),
+                    isConico
+                        ? _buildColunaGraficoLinha(cicloGrafico)
+                        : _buildColunaMandibulasLista(
+                            predicoesMandibula: predicoesMandibula,
+                            gargaloMandibula: gargaloMandibula,
+                            cicloFallback: cicloGrafico,
+                            regime: regime,
+                          ),
                     const SizedBox(height: 10),
                     _buildColunaPrevisaoTroca(
                       equipamento: equipamento,
@@ -719,6 +828,7 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
     required List<CicloRevestimento> ciclosAtivos,
     required List<CalculoCicloResultado> resultados,
     required CalculoCicloResultado? resultadoGargalo,
+    PredicaoMandibulaResultado? gargaloMandibula,
     required String? compSelecionado,
   }) {
     final colors = AppColors.of(context);
@@ -754,10 +864,22 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
         const SizedBox(height: 6),
         ...ciclosAtivos.map((ciclo) {
           final isSelected = ciclo.componenteCodigo == compSelecionado;
-          final isGargalo = ciclo == resultadoGargalo?.ciclo;
-          final horimetroUltima = ciclo.ultimaMedicao?.horimetro ?? ciclo.medicaoInicial?.horimetro;
+          final isGargalo = equipamento.tipo == TipoEquipamento.conico
+              ? ciclo == resultadoGargalo?.ciclo
+              : ciclo == gargaloMandibula?.ciclo;
+          final int qtdInv = ciclo.eventosMandibula
+              .where((e) => e.tipo == TipoEventoMandibula.inversao)
+              .length;
+          final horimetroUltima = equipamento.tipo == TipoEquipamento.mandibula
+              ? (ciclo.eventosMandibula.isNotEmpty
+                  ? ciclo.eventosMandibula.last.horimetro
+                  : (ciclo.horimetroInicialTractian ?? ciclo.medicaoInicial?.horimetro))
+              : (ciclo.ultimaMedicao?.horimetro ?? ciclo.medicaoInicial?.horimetro);
           final bool cicloIsNovo = horimetroUltima == null || horimetroUltima <= 0;
           final String textoHorimetro = cicloIsNovo ? 'Novo' : '${_nfInt.format(horimetroUltima)} h';
+          final String extraInv = equipamento.tipo == TipoEquipamento.mandibula
+              ? ' · $qtdInv inv.'
+              : '';
 
           return InkWell(
             onTap: () {
@@ -822,7 +944,7 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'CPF: ${ciclo.cpf} · $textoHorimetro',
+                          'CPF: ${ciclo.cpf} · $textoHorimetro$extraInv',
                           style: TextStyle(
                             fontSize: 10,
                             color: cicloIsNovo
@@ -846,6 +968,193 @@ class _DashboardCockpitViewState extends State<DashboardCockpitView> {
   // ───────────────────────────────────────────────────────────────────────────
   // BLOCO 3: GRÁFICO EM LINHA DE PERFIL DE ESPESSURA
   // ───────────────────────────────────────────────────────────────────────────
+
+  Widget _buildColunaMandibulasLista({
+    required List<PredicaoMandibulaResultado> predicoesMandibula,
+    required PredicaoMandibulaResultado? gargaloMandibula,
+    required CicloRevestimento cicloFallback,
+    required double regime,
+  }) {
+    final colors = AppColors.of(context);
+    if (predicoesMandibula.isEmpty) {
+      return _buildItemMandibula(
+        ciclo: cicloFallback,
+        pred: null,
+        isGargalo: false,
+        regime: regime,
+        colors: colors,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: predicoesMandibula.asMap().entries.map((entry) {
+        final idx = entry.key;
+        final pred = entry.value;
+        final isGargalo = gargaloMandibula != null &&
+            pred.ciclo.cpf == gargaloMandibula.ciclo.cpf;
+        return Padding(
+          padding: EdgeInsets.only(bottom: idx < predicoesMandibula.length - 1 ? 8 : 0),
+          child: _buildItemMandibula(
+            ciclo: pred.ciclo,
+            pred: pred,
+            isGargalo: isGargalo,
+            regime: regime,
+            colors: colors,
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildItemMandibula({
+    required CicloRevestimento ciclo,
+    required PredicaoMandibulaResultado? pred,
+    required bool isGargalo,
+    required double regime,
+    required AppColors colors,
+  }) {
+    final int totalInv = pred?.totalInversoes ?? 0;
+    final double horasRodadas = pred?.horasRodadas ?? 0.0;
+    final double? mediaRef = pred?.mediaHistoricaHoras;
+    final double pctUso =
+        (mediaRef != null && mediaRef > 0) ? (horasRodadas / mediaRef).clamp(0.0, 1.0) : 0.0;
+    final fechamento = pred?.ultimoFechamento;
+    final double? diasRest =
+        pred?.horasRestantes != null ? pred!.horasRestantes! / regime : null;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: colors.innerBoxBg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: colors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      ciclo.componenteNome,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                      decoration: BoxDecoration(
+                        color: (totalInv > 0 ? colors.primary : colors.textSecondary)
+                            .withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        totalInv == 0 ? '1ª Posição (0 inv.)' : 'Já invertida (${totalInv}x)',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.bold,
+                          color: totalInv > 0 ? colors.primaryLight : colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    if (isGargalo)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFDC2626),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                        child: const Text(
+                          'GARGALO',
+                          style: TextStyle(
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    if (pred?.alertaInversaoProxima ?? false)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: colors.warning.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          'Inversão próxima',
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.bold,
+                            color: colors.warning,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Text(
+                diasRest != null ? '≈ ${diasRest.toStringAsFixed(0)}d' : 'CPF: ${ciclo.cpf}',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: colors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Text(
+            fechamento != null
+                ? 'Fechamento: ${fechamento.aberturaPolegadas ?? '3.1/2"'} (${fechamento.statusFechamento?.label ?? ''}) · Verificado há ${pred?.diasDesdeUltimaInspecao ?? 0}d'
+                : 'Fechamento (3.1/2"): Aguardando inspeção em campo',
+            style: TextStyle(fontSize: 10, color: colors.textSecondary),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 5),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                pred?.fonteMedia ?? 'Sem histórico',
+                style: TextStyle(fontSize: 10, color: colors.textMuted),
+              ),
+              Text(
+                mediaRef != null
+                    ? '${horasRodadas.toStringAsFixed(0)}h / ${mediaRef.toStringAsFixed(0)}h'
+                    : '${horasRodadas.toStringAsFixed(0)}h rodadas',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.bold,
+                  color: colors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: pctUso,
+              minHeight: 5,
+              backgroundColor: colors.border,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                pctUso >= 0.9 ? colors.danger : (pctUso >= 0.75 ? colors.warning : colors.primaryLight),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildColunaGraficoLinha(CicloRevestimento ciclo) {
     final colors = AppColors.of(context);

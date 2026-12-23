@@ -13,6 +13,8 @@ class HistoricoTrocasView extends StatefulWidget {
   final List<RegistroTroca> registros;
   final List<CicloRevestimento> ciclos;
   final VoidCallback onRegistrarTrocaManual;
+  final Function(CicloRevestimento ciclo)? onRegistrarTrocaCiclo;
+  final Function(RegistroTroca registro)? onEditarRegistro;
   final Function(String id) onExcluirRegistro;
 
   const HistoricoTrocasView({
@@ -21,6 +23,8 @@ class HistoricoTrocasView extends StatefulWidget {
     required this.registros,
     required this.ciclos,
     required this.onRegistrarTrocaManual,
+    this.onRegistrarTrocaCiclo,
+    this.onEditarRegistro,
     required this.onExcluirRegistro,
   });
 
@@ -32,6 +36,7 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
   String _equipFiltro = 'TODOS';
   String _pecaFiltro = 'TODAS';
   String _fabFiltro = 'TODOS';
+  int? _anoFiltro;
   RegistroTroca? _barraSelecionada;
 
   final NumberFormat _nfInt = NumberFormat('#,##0', 'pt_BR');
@@ -57,9 +62,11 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
   }
 
   List<String> get _fabricantesDisponiveis {
+    final combinados =
+        HistoricoTrocasService.combinarComCiclosAtivos(widget.registros, widget.ciclos);
     final set = <String>{};
-    for (final r in widget.registros) {
-      if (!r.isSubstituido) continue;
+    for (final r in combinados) {
+      if (!r.isSubstituido && !r.isEmUso) continue;
       if (_equipFiltro != 'TODOS' && r.equipamentoId != _equipFiltro) continue;
       if (_pecaFiltro != 'TODAS' && r.componenteNome != _pecaFiltro) continue;
       set.add(HistoricoTrocasService.normalizarFabricante(r.fabricante));
@@ -72,27 +79,41 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
     switch (d) {
       case DesempenhoTroca.acima:
         return colors.success;
-      case DesempenhoTroca.naMediana:
+      case DesempenhoTroca.naMedia:
         return colors.primaryLight;
       case DesempenhoTroca.abaixo:
         return colors.danger;
+      case DesempenhoTroca.foraDaMedia:
+        return colors.warning;
+      case DesempenhoTroca.emUso:
+        return colors.success;
       case DesempenhoTroca.semReferencia:
         return colors.textMuted;
     }
   }
 
-  String _textoDesempenho(DesempenhoTroca d, double horas, double mediana) {
-    if (d == DesempenhoTroca.semReferencia || mediana <= 0) return 'Sem ref.';
-    final pct = HistoricoTrocasService.variacaoPercentual(horas, mediana);
+  String _textoDesempenho(DesempenhoTroca d, double horas, double media) {
+    if (d == DesempenhoTroca.emUso) {
+      return 'EM USO';
+    }
+    if (d == DesempenhoTroca.foraDaMedia) {
+      return '> 1000h (Fora da média)';
+    }
+    if (d == DesempenhoTroca.semReferencia || media <= 0) return 'Sem ref.';
+    final pct = HistoricoTrocasService.variacaoPercentual(horas, media);
     final sinal = pct >= 0 ? '+' : '';
     final pctStr = '$sinal${pct.toStringAsFixed(1).replaceAll('.', ',')}%';
     switch (d) {
       case DesempenhoTroca.acima:
         return 'Acima ($pctStr)';
-      case DesempenhoTroca.naMediana:
-        return 'Na Mediana ($pctStr)';
+      case DesempenhoTroca.naMedia:
+        return 'Na Média ($pctStr)';
       case DesempenhoTroca.abaixo:
         return 'Abaixo ($pctStr)';
+      case DesempenhoTroca.foraDaMedia:
+        return '> 1000h (Fora da média)';
+      case DesempenhoTroca.emUso:
+        return 'EM USO';
       case DesempenhoTroca.semReferencia:
         return '—';
     }
@@ -115,10 +136,17 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
 
     final analise = HistoricoTrocasService.analisar(
       todosRegistros: widget.registros,
+      ciclosAtivos: widget.ciclos,
       equipamentoId: _equipFiltro,
       componenteNome: _pecaFiltro,
       fabricante: _fabFiltro,
+      anoFiltro: _anoFiltro,
     );
+
+    if (_anoFiltro != null &&
+        !analise.evolucaoAnual.any((a) => a.ano == _anoFiltro)) {
+      _anoFiltro = null;
+    }
 
     if (_barraSelecionada != null &&
         !analise.registrosCronologicos.any((r) => r.id == _barraSelecionada!.id)) {
@@ -139,7 +167,7 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Histórico de Trocas & Comparativo de Fornecedores',
+                  'Histórico de Trocas & Evolução Anual',
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
@@ -148,7 +176,7 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Base padrão: Horímetro Tractian LOA · Apenas Substituídos · Referência: Mediana (±5%)',
+                  'Base padrão: Horímetro Tractian LOA · Apenas Substituídos (≤ 1.000h) · Referência: Média (±5%)',
                   style: TextStyle(fontSize: 12, color: colors.textSecondary),
                 ),
               ],
@@ -243,6 +271,29 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
                       )),
                 ],
               ),
+              if (analise.evolucaoAnual.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                _buildLinhaFiltro(
+                  titulo: 'Ano:',
+                  colors: colors,
+                  chips: [
+                    _buildChipFiltro(
+                      label: 'Todos',
+                      selected: _anoFiltro == null,
+                      colors: colors,
+                      onTap: () => setState(() => _anoFiltro = null),
+                    ),
+                    ...analise.evolucaoAnual.map((a) => _buildChipFiltro(
+                          label: '${a.ano}',
+                          selected: _anoFiltro == a.ano,
+                          colors: colors,
+                          onTap: () => setState(() {
+                            _anoFiltro = _anoFiltro == a.ano ? null : a.ano;
+                          }),
+                        )),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -257,13 +308,13 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(flex: 5, child: _buildCardGraficoFornecedores(analise, colors)),
+              Expanded(flex: 5, child: _buildCardGraficoEvolucaoAnual(analise, colors)),
               const SizedBox(width: 14),
               Expanded(flex: 7, child: _buildCardGraficoCronologico(analise, colors)),
             ],
           )
         else ...[
-          _buildCardGraficoFornecedores(analise, colors),
+          _buildCardGraficoEvolucaoAnual(analise, colors),
           const SizedBox(height: 14),
           _buildCardGraficoCronologico(analise, colors),
         ],
@@ -338,29 +389,64 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
         ? _textoDesempenho(
             analise.desempenhoUltimaTroca,
             ultima.horasBase,
-            analise.medianaReferencia,
+            analise.mediaReferencia,
           )
         : '—';
 
-    final recorde = analise.registroRecorde;
+    ResumoAnual? anoAlvo;
+    ResumoAnual? anoBaseComp;
+    if (analise.evolucaoAnual.isNotEmpty) {
+      if (_anoFiltro != null) {
+        final idx = analise.evolucaoAnual.indexWhere((a) => a.ano == _anoFiltro);
+        if (idx >= 0) {
+          anoAlvo = analise.evolucaoAnual[idx];
+          if (idx > 0) anoBaseComp = analise.evolucaoAnual[idx - 1];
+        }
+      } else {
+        anoAlvo = analise.evolucaoAnual.last;
+        if (analise.evolucaoAnual.length >= 2) {
+          anoBaseComp = analise.evolucaoAnual[analise.evolucaoAnual.length - 2];
+        }
+      }
+    }
+
+    String evolucaoValor = '—';
+    String evolucaoSub = 'Sem dados suficientes';
+    Color evolucaoCor = colors.textSecondary;
+    IconData evolucaoIcone = Icons.trending_flat;
+
+    if (anoAlvo != null && anoAlvo.variacaoPercentualAnterior != null && anoBaseComp != null) {
+      final pct = anoAlvo.variacaoPercentualAnterior!;
+      final positivo = pct >= 0;
+      final sinal = positivo ? '+' : '';
+      evolucaoValor = '$sinal${pct.toStringAsFixed(1).replaceAll('.', ',')}%';
+      evolucaoSub =
+          '${anoAlvo.ano} (${_nfInt.format(anoAlvo.mediaHoras.round())}h) vs ${anoBaseComp.ano} (${_nfInt.format(anoBaseComp.mediaHoras.round())}h)';
+      evolucaoCor = positivo ? colors.success : colors.danger;
+      evolucaoIcone = positivo ? Icons.trending_up : Icons.trending_down;
+    } else if (anoAlvo != null) {
+      evolucaoValor = '${_nfInt.format(anoAlvo.mediaHoras.round())} h';
+      evolucaoSub = 'Ano ${anoAlvo.ano} (${anoAlvo.quantidade} trocas) · sem ano anterior';
+      evolucaoCor = colors.primaryLight;
+    }
 
     final cards = [
       _buildKpiCard(
         colors: colors,
-        titulo: 'MEDIANA HISTÓRICA (TRACTIAN)',
-        valor: '${_nfInt.format(analise.medianaFiltrada.round())} h',
+        titulo: 'MÉDIA HISTÓRICA (TRACTIAN)',
+        valor: '${_nfInt.format(analise.mediaFiltrada.round())} h',
         subtitulo:
-            'Média: ${_nfInt.format(analise.mediaFiltrada.round())} h · Ref. Conjunto: ${_nfInt.format(analise.medianaReferencia.round())} h',
+            'Ref. Conjunto: ${_nfInt.format(analise.mediaReferencia.round())} h (exclui > 1.000h)',
         icone: Icons.query_stats,
         corIcone: colors.primaryLight,
       ),
       _buildKpiCard(
         colors: colors,
-        titulo: 'ÚLTIMA TROCA VS. MEDIANA (±5%)',
+        titulo: 'ÚLTIMA TROCA VS. MÉDIA (±5%)',
         valor: ultima != null ? '${_nfInt.format(ultima.horasBase.round())} h' : '—',
         subtitulo: ultima != null
-            ? '${ultima.equipamentoId} · ${ultima.componenteNome} · ${HistoricoTrocasService.normalizarFabricante(ultima.fabricante)} (${_df.format(ultima.dataSaida)})'
-            : 'Nenhuma troca registrada',
+            ? '${ultima.equipamentoId} · ${ultima.componenteNome} · ${HistoricoTrocasService.normalizarFabricante(ultima.fabricante)} (${_df.format(ultima.dataReferencia)})'
+            : 'Nenhuma troca válida',
         icone: Icons.compare_arrows,
         corIcone: corUltima,
         valorCor: corUltima,
@@ -369,20 +455,19 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
       ),
       _buildKpiCard(
         colors: colors,
-        titulo: 'MAIOR TEMPO DE OPERAÇÃO',
-        valor: recorde != null ? '${_nfInt.format(recorde.horasBase.round())} h' : '—',
-        subtitulo: recorde != null
-            ? '${HistoricoTrocasService.normalizarFabricante(recorde.fabricante)} · ${recorde.equipamentoId} ${recorde.componenteNome} (${_df.format(recorde.dataSaida)})'
-            : 'Sem dados',
-        icone: Icons.emoji_events_outlined,
-        corIcone: const Color(0xFFF59E0B),
+        titulo: 'EVOLUÇÃO ANUAL (MÉDIA)',
+        valor: evolucaoValor,
+        subtitulo: evolucaoSub,
+        icone: evolucaoIcone,
+        corIcone: evolucaoCor,
+        valorCor: evolucaoCor,
       ),
       _buildKpiCard(
         colors: colors,
         titulo: 'SUBSTITUIÇÕES & TONELAGEM',
         valor: '${analise.registrosTabela.length} trocas',
-        subtitulo: analise.medianaTonRom > 0
-            ? 'Mediana ROM: ${_nfInt.format(analise.medianaTonRom.round())} t'
+        subtitulo: analise.mediaTonRom > 0
+            ? 'Média ROM: ${_nfInt.format(analise.mediaTonRom.round())} t'
             : 'Sem registro de ROM',
         icone: Icons.inventory_2_outlined,
         corIcone: colors.success,
@@ -517,9 +602,20 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
     );
   }
 
-  Widget _buildCardGraficoFornecedores(
+  /// Gráfico 1 (Opção 1): Evolução Anual da Vida Útil Média (2024, 2025, 2026...)
+  Widget _buildCardGraficoEvolucaoAnual(
       AnaliseHistoricoTrocas analise, AppColors colors) {
-    final resumos = analise.resumosPorFornecedor;
+    final anos = analise.evolucaoAnual;
+    final mediaGeralAnual = anos.isNotEmpty
+        ? HistoricoTrocasService.calcularMedia(
+            analise.registrosCronologicos.isNotEmpty && _anoFiltro == null
+                ? analise.registrosCronologicos.map((r) => r.horasBase).toList()
+                : anos.map((a) => a.mediaHoras).toList(),
+          )
+        : 0.0;
+    final double refLinha = analise.mediaReferencia > 0
+        ? analise.mediaReferencia
+        : mediaGeralAnual;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -536,7 +632,7 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
             children: [
               Expanded(
                 child: Text(
-                  'Comparativo por Fornecedor (Mediana vs. Maior Tempo)',
+                  'Evolução Anual da Vida Útil Média',
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.bold,
@@ -544,6 +640,16 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
                   ),
                 ),
               ),
+              if (_anoFiltro != null)
+                TextButton(
+                  onPressed: () => setState(() => _anoFiltro = null),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text('Limpar ano', style: TextStyle(fontSize: 11)),
+                ),
             ],
           ),
           const SizedBox(height: 4),
@@ -551,18 +657,18 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
             spacing: 12,
             runSpacing: 4,
             children: [
-              _legendaItem(const Color(0xFF3B82F6), 'Mediana (h)', colors),
-              _legendaItem(const Color(0xFFF59E0B), 'Maior Tempo / Recorde (h)', colors),
-              _legendaItem(const Color(0xFF10B981), 'Mediana Geral (${_nfInt.format(analise.medianaReferencia.round())}h)', colors),
+              _legendaItem(const Color(0xFF3B82F6), 'Média do Ano (h)', colors),
+              _legendaItem(const Color(0xFF10B981),
+                  'Média Geral (${_nfInt.format(refLinha.round())}h)', colors),
             ],
           ),
           const SizedBox(height: 12),
-          if (resumos.isEmpty)
+          if (anos.isEmpty)
             SizedBox(
               height: 220,
               child: Center(
                 child: Text(
-                  'Sem substituições para este filtro.',
+                  'Sem substituições válidas (≤ 1.000h) para este filtro.',
                   style: TextStyle(color: colors.textMuted, fontSize: 12),
                 ),
               ),
@@ -570,30 +676,38 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
           else
             LayoutBuilder(
               builder: (context, constraints) {
-                final double largura = math.max(constraints.maxWidth, resumos.length * 88.0);
+                final double largura = math.max(constraints.maxWidth, anos.length * 95.0);
                 return SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: GestureDetector(
                     onTapUp: (details) {
-                      final idx = (details.localPosition.dx / (largura / resumos.length)).floor();
-                      if (idx >= 0 && idx < resumos.length) {
-                        final fab = resumos[idx].fabricante;
-                        setState(() {
-                          _fabFiltro = _fabFiltro == fab ? 'TODOS' : fab;
-                        });
+                      const double leftPad = 42.0;
+                      const double rightPad = 14.0;
+                      final double chartW = largura - leftPad - rightPad;
+                      final double dx = details.localPosition.dx - leftPad;
+                      if (dx >= 0 && dx <= chartW) {
+                        final idx = (dx / (chartW / anos.length)).floor();
+                        if (idx >= 0 && idx < anos.length) {
+                          final anoClicado = anos[idx].ano;
+                          setState(() {
+                            _anoFiltro = _anoFiltro == anoClicado ? null : anoClicado;
+                          });
+                        }
                       }
                     },
                     child: SizedBox(
                       width: largura,
                       height: 230,
                       child: CustomPaint(
-                        painter: _FornecedorBarChartPainter(
-                          resumos: resumos,
-                          medianaGeral: analise.medianaReferencia,
-                          fabricanteSelecionado: _fabFiltro,
+                        painter: _EvolucaoAnualBarChartPainter(
+                          anos: anos,
+                          mediaGeral: refLinha,
+                          anoSelecionado: _anoFiltro,
                           isDark: colors.isDark,
                           textColor: colors.textSecondary,
                           gridColor: colors.border,
+                          corPositiva: colors.success,
+                          corNegativa: colors.danger,
                         ),
                       ),
                     ),
@@ -601,10 +715,10 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
                 );
               },
             ),
-          if (resumos.isNotEmpty) ...[
+          if (anos.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
-              'Dica: clique em um fornecedor no gráfico para filtrar a tabela e o histórico ao lado.',
+              'Dica: clique em um ano no gráfico para filtrar a tabela e o histórico ao lado.',
               style: TextStyle(fontSize: 10.5, color: colors.textMuted),
             ),
           ],
@@ -632,7 +746,7 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
             children: [
               Expanded(
                 child: Text(
-                  'Histórico das Trocas vs. Mediana (±5%)',
+                  'Histórico das Trocas vs. Média (±5%)',
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.bold,
@@ -641,7 +755,7 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
                 ),
               ),
               Text(
-                '${lista.length} registro(s)',
+                '${lista.length} registro(s) ≤ 1.000h',
                 style: TextStyle(fontSize: 11, color: colors.textMuted),
               ),
             ],
@@ -652,7 +766,7 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
             runSpacing: 4,
             children: [
               _legendaItem(colors.success, 'Acima (> +5%)', colors),
-              _legendaItem(colors.primaryLight, 'Na Mediana (±5%)', colors),
+              _legendaItem(colors.primaryLight, 'Na Média (±5%)', colors),
               _legendaItem(colors.danger, 'Abaixo (< -5%)', colors),
             ],
           ),
@@ -662,7 +776,7 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
               height: 220,
               child: Center(
                 child: Text(
-                  'Nenhuma troca registrada para este filtro.',
+                  'Nenhuma troca válida (≤ 1.000h) para este filtro.',
                   style: TextStyle(color: colors.textMuted, fontSize: 12),
                 ),
               ),
@@ -680,8 +794,8 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
                   reverse: lista.length * barSlotWidth > constraints.maxWidth,
                   child: GestureDetector(
                     onTapUp: (details) {
-                      const double leftPad = 36.0;
-                      const double rightPad = 12.0;
+                      const double leftPad = 38.0;
+                      const double rightPad = 14.0;
                       final double chartW = largura - leftPad - rightPad;
                       final double dx = details.localPosition.dx - leftPad;
                       if (dx >= 0 && dx <= chartW) {
@@ -699,14 +813,14 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
                       child: CustomPaint(
                         painter: _CronologicoBarChartPainter(
                           registros: lista,
-                          medianaRef: analise.medianaReferencia,
+                          mediaRef: analise.mediaReferencia,
                           selecionadoId: _barraSelecionada?.id,
                           dfCurto: _dfCurto,
                           isDark: colors.isDark,
                           textColor: colors.textSecondary,
                           gridColor: colors.border,
                           corAcima: colors.success,
-                          corNaMediana: colors.primaryLight,
+                          corNaMedia: colors.primaryLight,
                           corAbaixo: colors.danger,
                         ),
                       ),
@@ -717,7 +831,7 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
             ),
           if (_barraSelecionada != null) ...[
             const SizedBox(height: 8),
-            _buildDetalheBarraSelecionada(_barraSelecionada!, analise.medianaReferencia, colors),
+            _buildDetalheBarraSelecionada(_barraSelecionada!, analise.mediaReferencia, colors),
           ] else if (lista.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
@@ -732,10 +846,10 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
 
   Widget _buildDetalheBarraSelecionada(
     RegistroTroca r,
-    double medianaRef,
+    double mediaRef,
     AppColors colors,
   ) {
-    final des = HistoricoTrocasService.avaliarDesempenho(r.horasBase, medianaRef);
+    final des = HistoricoTrocasService.avaliarRegistro(r, mediaRef);
     final cor = _corDesempenho(des, colors);
     return Container(
       padding: const EdgeInsets.all(10),
@@ -764,7 +878,7 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
                   style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
                 ),
                 Text(
-                  'Saída: ${_df.format(r.dataSaida)}',
+                  r.isEmUso ? 'Status: Em uso' : 'Saída: ${_df.format(r.dataReferencia)}',
                   style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
                 ),
                 Text(
@@ -782,7 +896,7 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
                     style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
                   ),
                 Text(
-                  _textoDesempenho(des, r.horasBase, medianaRef),
+                  _textoDesempenho(des, r.horasBase, mediaRef),
                   style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: cor),
                 ),
                 if (r.observacoes.isNotEmpty)
@@ -829,7 +943,7 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
                 ),
               ),
               Text(
-                'Horímetro Tractian LOA + Horímetro Prod',
+                'Horímetro Tractian LOA + Horímetro Prod (inclui > 1.000h apenas para consulta)',
                 style: TextStyle(fontSize: 11, color: colors.textMuted),
               ),
             ],
@@ -880,35 +994,49 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
                   DataColumn(label: Text('Ton/h'), numeric: true),
                   DataColumn(label: Text('Perfil')),
                   DataColumn(label: Text('Fabricante')),
-                  DataColumn(label: Text('Vs. Mediana (±5%)')),
+                  DataColumn(label: Text('Vs. Média (±5%)')),
                   DataColumn(label: Text('Observações')),
                   DataColumn(label: Text('Ações')),
                 ],
                 rows: rows.map((r) {
-                  final des = HistoricoTrocasService.avaliarDesempenho(
-                    r.horasBase,
-                    analise.medianaReferencia,
+                  final des = HistoricoTrocasService.avaliarRegistro(
+                    r,
+                    analise.mediaReferencia,
                   );
                   final cor = _corDesempenho(des, colors);
                   final txtDes = _textoDesempenho(
                     des,
                     r.horasBase,
-                    analise.medianaReferencia,
+                    analise.mediaReferencia,
                   );
 
-                  final tractIniFim = (r.horimetroInicialTractian != null &&
-                          r.horimetroFinalTractian != null)
-                      ? '${_nfInt.format(r.horimetroInicialTractian!.round())} → ${_nfInt.format(r.horimetroFinalTractian!.round())}'
-                      : '—';
+                  final tractIniFim = r.isEmUso
+                      ? (r.horimetroInicialTractian != null
+                          ? '${_nfInt.format(r.horimetroInicialTractian!.round())} → —'
+                          : '—')
+                      : ((r.horimetroInicialTractian != null &&
+                              r.horimetroFinalTractian != null)
+                          ? '${_nfInt.format(r.horimetroInicialTractian!.round())} → ${_nfInt.format(r.horimetroFinalTractian!.round())}'
+                          : '—');
 
-                  final prodIniFim =
-                      (r.horimetroInicialProd != null && r.horimetroFinalProd != null)
+                  final prodIniFim = r.isEmUso
+                      ? (r.horimetroInicialProd != null
+                          ? '${_nfDec.format(r.horimetroInicialProd!)} → —'
+                          : '—')
+                      : ((r.horimetroInicialProd != null && r.horimetroFinalProd != null)
                           ? '${_nfDec.format(r.horimetroInicialProd!)} → ${_nfDec.format(r.horimetroFinalProd!)}'
-                          : '—';
+                          : '—');
+
+                  final int diasExibir = r.isEmUso
+                      ? DateTime.now().difference(r.dataEntrada).inDays.clamp(0, 99999)
+                      : r.diasEmOperacao;
 
                   final cicloVinculado = r.cpfCiclo != null
                       ? widget.ciclos.where((c) => c.cpf == r.cpfCiclo).firstOrNull
                       : null;
+
+                  final bool registroPersistido =
+                      widget.registros.any((reg) => reg.id == r.id);
 
                   return DataRow(
                     cells: [
@@ -917,7 +1045,25 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
                       DataCell(Text(r.componenteNome)),
                       DataCell(Text(r.numeroDoc.isNotEmpty ? r.numeroDoc : '—')),
                       DataCell(Text(_df.format(r.dataEntrada))),
-                      DataCell(Text(_df.format(r.dataSaida))),
+                      DataCell(
+                        r.isEmUso
+                            ? Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: colors.success.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  'Em uso',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: colors.success,
+                                  ),
+                                ),
+                              )
+                            : Text(_df.format(r.dataReferencia)),
+                      ),
                       DataCell(Text(tractIniFim,
                           style: TextStyle(fontSize: 11, color: colors.textSecondary))),
                       DataCell(Text(
@@ -926,7 +1072,7 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
                             : '—',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: colors.primaryLight,
+                          color: r.isOutlierAcima1000 ? colors.warning : colors.primaryLight,
                         ),
                       )),
                       DataCell(Text(prodIniFim,
@@ -935,8 +1081,13 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
                         r.horasTrabalhadasProd != null
                             ? '${_nfDec.format(r.horasTrabalhadasProd!)} h'
                             : '—',
+                        style: TextStyle(
+                          color: (r.horasTrabalhadasProd ?? 0) > 1000
+                              ? colors.warning
+                              : colors.textPrimary,
+                        ),
                       )),
-                      DataCell(Text('${r.diasEmOperacao} d')),
+                      DataCell(Text('$diasExibir d')),
                       DataCell(Text(
                         r.tonRomProcessada != null
                             ? _nfInt.format(r.tonRomProcessada!.round())
@@ -983,17 +1134,32 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            if (widget.onEditarRegistro != null)
+                              IconButton(
+                                icon: Icon(Icons.edit_outlined, size: 17, color: colors.textSecondary),
+                                tooltip: 'Editar registro',
+                                onPressed: () => widget.onEditarRegistro!(r),
+                              ),
+                            if (r.isEmUso &&
+                                cicloVinculado != null &&
+                                widget.onRegistrarTrocaCiclo != null)
+                              IconButton(
+                                icon: Icon(Icons.swap_horiz, size: 17, color: colors.warning),
+                                tooltip: 'Registrar troca / descarte (CPF ${cicloVinculado.cpf})',
+                                onPressed: () => widget.onRegistrarTrocaCiclo!(cicloVinculado),
+                              ),
                             if (cicloVinculado != null)
                               IconButton(
                                 icon: Icon(Icons.timeline, size: 17, color: colors.primaryLight),
                                 tooltip: 'Ver medições de ultrassom (CPF ${cicloVinculado.cpf})',
                                 onPressed: () => _abrirDetalhesUltrassom(cicloVinculado),
                               ),
-                            IconButton(
-                              icon: Icon(Icons.delete_outline, size: 17, color: colors.danger),
-                              tooltip: 'Excluir registro do histórico',
-                              onPressed: () => _confirmarExclusao(r),
-                            ),
+                            if (registroPersistido)
+                              IconButton(
+                                icon: Icon(Icons.delete_outline, size: 17, color: colors.danger),
+                                tooltip: 'Excluir registro do histórico',
+                                onPressed: () => _confirmarExclusao(r),
+                              ),
                           ],
                         ),
                       ),
@@ -1044,7 +1210,7 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
         backgroundColor: colors.cardSecondaryBg,
         title: const Text('Confirmar Exclusão'),
         content: Text(
-          'Excluir do histórico a troca de ${r.componenteNome} (${r.equipamentoId} · ${_df.format(r.dataSaida)})?',
+          'Excluir do histórico o registro de ${r.componenteNome} (${r.equipamentoId} · ${_df.format(r.dataReferencia)})?',
         ),
         actions: [
           TextButton(
@@ -1080,41 +1246,44 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
   }
 }
 
-/// Painter do Gráfico 1: Comparativo de Fornecedores (Mediana vs Maior Tempo)
-class _FornecedorBarChartPainter extends CustomPainter {
-  final List<ResumoFornecedor> resumos;
-  final double medianaGeral;
-  final String fabricanteSelecionado;
+/// Painter do Gráfico 1 (Opção 1): Evolução Anual da Vida Útil Média com Selo de Evolução (%)
+class _EvolucaoAnualBarChartPainter extends CustomPainter {
+  final List<ResumoAnual> anos;
+  final double mediaGeral;
+  final int? anoSelecionado;
   final bool isDark;
   final Color textColor;
   final Color gridColor;
+  final Color corPositiva;
+  final Color corNegativa;
 
-  _FornecedorBarChartPainter({
-    required this.resumos,
-    required this.medianaGeral,
-    required this.fabricanteSelecionado,
+  _EvolucaoAnualBarChartPainter({
+    required this.anos,
+    required this.mediaGeral,
+    required this.anoSelecionado,
     required this.isDark,
     required this.textColor,
     required this.gridColor,
+    required this.corPositiva,
+    required this.corNegativa,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     const double leftPad = 42.0;
     const double rightPad = 14.0;
-    const double topPad = 24.0;
+    const double topPad = 36.0; // espaço extra para badge de variação + valor
     const double bottomPad = 40.0;
 
     final chartW = size.width - leftPad - rightPad;
     final chartH = size.height - topPad - bottomPad;
-    if (chartW <= 0 || chartH <= 0 || resumos.isEmpty) return;
+    if (chartW <= 0 || chartH <= 0 || anos.isEmpty) return;
 
-    double maxY = medianaGeral;
-    for (final r in resumos) {
-      if (r.maxHoras > maxY) maxY = r.maxHoras;
-      if (r.medianaHoras > maxY) maxY = r.medianaHoras;
+    double maxY = mediaGeral;
+    for (final a in anos) {
+      if (a.mediaHoras > maxY) maxY = a.mediaHoras;
     }
-    maxY = maxY > 0 ? maxY * 1.15 : 100.0;
+    maxY = maxY > 0 ? maxY * 1.18 : 100.0;
 
     double yPos(double v) => topPad + chartH - (v / maxY) * chartH;
 
@@ -1136,134 +1305,148 @@ class _FornecedorBarChartPainter extends CustomPainter {
       tp.paint(canvas, Offset(leftPad - tp.width - 5, y - tp.height / 2));
     }
 
-    final slotW = chartW / resumos.length;
-    final barW = math.min(24.0, (slotW - 14) / 2).clamp(10.0, 24.0);
-    const double gap = 4.0;
+    final slotW = chartW / anos.length;
+    final barW = math.min(44.0, slotW * 0.52).clamp(20.0, 44.0);
 
-    for (int i = 0; i < resumos.length; i++) {
-      final r = resumos[i];
+    for (int i = 0; i < anos.length; i++) {
+      final a = anos[i];
       final cx = leftPad + slotW * i + slotW / 2;
-      final isDimmed = fabricanteSelecionado != 'TODOS' &&
-          fabricanteSelecionado != r.fabricante;
+      final isDimmed = anoSelecionado != null && anoSelecionado != a.ano;
       final alpha = isDimmed ? 0.35 : 1.0;
 
-      // Barra Mediana
-      final yMed = yPos(r.medianaHoras);
-      final rectMed = RRect.fromRectAndCorners(
-        Rect.fromLTRB(cx - gap / 2 - barW, yMed, cx - gap / 2, topPad + chartH),
-        topLeft: const Radius.circular(3),
-        topRight: const Radius.circular(3),
-      );
-      canvas.drawRRect(
-        rectMed,
-        Paint()..color = const Color(0xFF3B82F6).withValues(alpha: alpha),
-      );
+      final yTop = yPos(a.mediaHoras);
+      final barColor = const Color(0xFF3B82F6).withValues(alpha: alpha);
 
-      // Barra Maior Tempo (Recorde)
-      final yMax = yPos(r.maxHoras);
-      final rectMax = RRect.fromRectAndCorners(
-        Rect.fromLTRB(cx + gap / 2, yMax, cx + gap / 2 + barW, topPad + chartH),
-        topLeft: const Radius.circular(3),
-        topRight: const Radius.circular(3),
+      final rect = RRect.fromRectAndCorners(
+        Rect.fromLTRB(cx - barW / 2, yTop, cx + barW / 2, topPad + chartH),
+        topLeft: const Radius.circular(5),
+        topRight: const Radius.circular(5),
       );
-      canvas.drawRRect(
-        rectMax,
-        Paint()..color = const Color(0xFFF59E0B).withValues(alpha: alpha),
-      );
+      canvas.drawRRect(rect, Paint()..color = barColor);
 
-      // Rótulos no topo das barras
-      _drawBarLabel(
-        canvas,
-        '${r.medianaHoras.round()}h',
-        cx - gap / 2 - barW / 2,
-        yMed - 13,
-        isDark ? const Color(0xFF93C5FD).withValues(alpha: alpha) : const Color(0xFF1D4ED8).withValues(alpha: alpha),
-      );
-      _drawBarLabel(
-        canvas,
-        '${r.maxHoras.round()}h',
-        cx + gap / 2 + barW / 2,
-        yMax - 13,
-        isDark ? const Color(0xFFFCD34D).withValues(alpha: alpha) : const Color(0xFFB45309).withValues(alpha: alpha),
-      );
+      if (anoSelecionado == a.ano) {
+        canvas.drawRRect(
+          rect,
+          Paint()
+            ..color = isDark ? Colors.white : const Color(0xFF1D4ED8)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.0,
+        );
+      }
 
-      // Rótulo do Fornecedor + quantidade
-      final fabTp = TextPainter(
+      // Valor médio no topo da barra
+      final valTp = TextPainter(
         text: TextSpan(
-          text: '${r.fabricante}\n(n=${r.quantidade})',
+          text: '${a.mediaHoras.round()}h',
           style: TextStyle(
-            fontSize: 10,
-            fontWeight: fabricanteSelecionado == r.fabricante
-                ? FontWeight.bold
-                : FontWeight.w600,
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            color: (isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8))
+                .withValues(alpha: alpha),
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      valTp.paint(canvas, Offset(cx - valTp.width / 2, yTop - 15));
+
+      // Badge de evolução (% vs ano anterior) acima do valor
+      if (a.variacaoPercentualAnterior != null) {
+        final pct = a.variacaoPercentualAnterior!;
+        final positivo = pct >= 0;
+        final corBadge = (positivo ? corPositiva : corNegativa).withValues(alpha: alpha);
+        final sinal = positivo ? '+' : '';
+        final badgeTxt = '$sinal${pct.round()}%';
+
+        final badgeTp = TextPainter(
+          text: TextSpan(
+            text: badgeTxt,
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.bold,
+              color: corBadge,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+
+        final pillRect = RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(cx, yTop - 25),
+            width: badgeTp.width + 10,
+            height: 15,
+          ),
+          const Radius.circular(4),
+        );
+        canvas.drawRRect(
+          pillRect,
+          Paint()..color = corBadge.withValues(alpha: 0.14 * alpha),
+        );
+        badgeTp.paint(
+          canvas,
+          Offset(cx - badgeTp.width / 2, yTop - 25 - badgeTp.height / 2),
+        );
+      }
+
+      // Rótulo do Ano + quantidade (n=...)
+      final anoTp = TextPainter(
+        text: TextSpan(
+          text: '${a.ano}\n(n=${a.quantidade})',
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: anoSelecionado == a.ano ? FontWeight.bold : FontWeight.w600,
             color: textColor.withValues(alpha: alpha),
           ),
         ),
         textAlign: TextAlign.center,
         textDirection: TextDirection.ltr,
       )..layout(maxWidth: slotW + 8);
-      fabTp.paint(canvas, Offset(cx - fabTp.width / 2, topPad + chartH + 5));
+      anoTp.paint(canvas, Offset(cx - anoTp.width / 2, topPad + chartH + 5));
     }
 
-    // Linha horizontal tracejada da Mediana Geral
-    if (medianaGeral > 0) {
-      final yRef = yPos(medianaGeral);
+    // Linha horizontal tracejada da Média Geral
+    if (mediaGeral > 0) {
+      final yRef = yPos(mediaGeral);
       final refPaint = Paint()
         ..color = const Color(0xFF10B981)
         ..strokeWidth = 1.6;
-      _drawDashedLine(canvas, Offset(leftPad, yRef), Offset(size.width - rightPad, yRef), refPaint);
-    }
-  }
-
-  void _drawBarLabel(Canvas canvas, String text, double cx, double topY, Color color) {
-    final tp = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: color),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, Offset(cx - tp.width / 2, topY));
-  }
-
-  void _drawDashedLine(Canvas canvas, Offset p1, Offset p2, Paint paint) {
-    const double dash = 5.0;
-    const double space = 3.0;
-    double x = p1.dx;
-    while (x < p2.dx) {
-      final endX = math.min(x + dash, p2.dx);
-      canvas.drawLine(Offset(x, p1.dy), Offset(endX, p1.dy), paint);
-      x += dash + space;
+      const double dash = 5.0;
+      const double space = 3.0;
+      double x = leftPad;
+      while (x < size.width - rightPad) {
+        final endX = math.min(x + dash, size.width - rightPad);
+        canvas.drawLine(Offset(x, yRef), Offset(endX, yRef), refPaint);
+        x += dash + space;
+      }
     }
   }
 
   @override
-  bool shouldRepaint(covariant _FornecedorBarChartPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _EvolucaoAnualBarChartPainter oldDelegate) => true;
 }
 
-/// Painter do Gráfico 2: Histórico Cronológico vs Mediana (±5%)
+/// Painter do Gráfico 2: Histórico Cronológico vs Média (±5%)
 class _CronologicoBarChartPainter extends CustomPainter {
   final List<RegistroTroca> registros;
-  final double medianaRef;
+  final double mediaRef;
   final String? selecionadoId;
   final DateFormat dfCurto;
   final bool isDark;
   final Color textColor;
   final Color gridColor;
   final Color corAcima;
-  final Color corNaMediana;
+  final Color corNaMedia;
   final Color corAbaixo;
 
   _CronologicoBarChartPainter({
     required this.registros,
-    required this.medianaRef,
+    required this.mediaRef,
     required this.selecionadoId,
     required this.dfCurto,
     required this.isDark,
     required this.textColor,
     required this.gridColor,
     required this.corAcima,
-    required this.corNaMediana,
+    required this.corNaMedia,
     required this.corAbaixo,
   });
 
@@ -1278,7 +1461,7 @@ class _CronologicoBarChartPainter extends CustomPainter {
     final chartH = size.height - topPad - bottomPad;
     if (chartW <= 0 || chartH <= 0 || registros.isEmpty) return;
 
-    double maxY = medianaRef * 1.1;
+    double maxY = mediaRef * 1.1;
     for (final r in registros) {
       if (r.horasBase > maxY) maxY = r.horasBase;
     }
@@ -1304,13 +1487,13 @@ class _CronologicoBarChartPainter extends CustomPainter {
       tp.paint(canvas, Offset(leftPad - tp.width - 4, y - tp.height / 2));
     }
 
-    // Faixa de tolerância ±5% ao redor da mediana
-    if (medianaRef > 0) {
-      final ySup = yPos(medianaRef * 1.05);
-      final yInf = yPos(medianaRef * 0.95);
+    // Faixa de tolerância ±5% ao redor da média
+    if (mediaRef > 0) {
+      final ySup = yPos(mediaRef * 1.05);
+      final yInf = yPos(mediaRef * 0.95);
       canvas.drawRect(
         Rect.fromLTRB(leftPad, ySup, size.width - rightPad, yInf),
-        Paint()..color = corNaMediana.withValues(alpha: 0.12),
+        Paint()..color = corNaMedia.withValues(alpha: 0.12),
       );
     }
 
@@ -1320,19 +1503,21 @@ class _CronologicoBarChartPainter extends CustomPainter {
     for (int i = 0; i < registros.length; i++) {
       final r = registros[i];
       final cx = leftPad + slotW * i + slotW / 2;
-      final des = HistoricoTrocasService.avaliarDesempenho(r.horasBase, medianaRef);
+      final des = HistoricoTrocasService.avaliarDesempenho(r.horasBase, mediaRef);
 
       Color barColor;
       switch (des) {
         case DesempenhoTroca.acima:
           barColor = corAcima;
           break;
-        case DesempenhoTroca.naMediana:
-          barColor = corNaMediana;
+        case DesempenhoTroca.naMedia:
+          barColor = corNaMedia;
           break;
         case DesempenhoTroca.abaixo:
           barColor = corAbaixo;
           break;
+        case DesempenhoTroca.foraDaMedia:
+        case DesempenhoTroca.emUso:
         case DesempenhoTroca.semReferencia:
           barColor = textColor;
           break;
@@ -1375,7 +1560,7 @@ class _CronologicoBarChartPainter extends CustomPainter {
       final fabCurto = fab.length > 5 ? fab.substring(0, 5) : fab;
       final lblTp = TextPainter(
         text: TextSpan(
-          text: '${dfCurto.format(r.dataSaida)}\n$fabCurto',
+          text: '${dfCurto.format(r.dataReferencia)}\n$fabCurto',
           style: TextStyle(fontSize: 8.5, color: textColor),
         ),
         textAlign: TextAlign.center,
@@ -1384,9 +1569,9 @@ class _CronologicoBarChartPainter extends CustomPainter {
       lblTp.paint(canvas, Offset(cx - lblTp.width / 2, topPad + chartH + 5));
     }
 
-    // Linha tracejada da Mediana
-    if (medianaRef > 0) {
-      final yMed = yPos(medianaRef);
+    // Linha tracejada da Média
+    if (mediaRef > 0) {
+      final yMed = yPos(mediaRef);
       final paintMed = Paint()
         ..color = isDark ? Colors.white70 : Colors.black54
         ..strokeWidth = 1.4;
@@ -1400,7 +1585,7 @@ class _CronologicoBarChartPainter extends CustomPainter {
       }
       final medTp = TextPainter(
         text: TextSpan(
-          text: 'Mediana: ${medianaRef.round()}h',
+          text: 'Média: ${mediaRef.round()}h',
           style: TextStyle(
             fontSize: 9.5,
             fontWeight: FontWeight.bold,

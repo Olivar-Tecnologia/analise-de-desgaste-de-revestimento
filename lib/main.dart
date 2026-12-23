@@ -5,9 +5,11 @@ import 'firebase_options.dart';
 import 'models/calculo_resultado.dart';
 import 'models/ciclo_revestimento.dart';
 import 'models/equipamento.dart';
+import 'models/evento_mandibula.dart';
 import 'models/medicao.dart';
 import 'models/registro_troca.dart';
 import 'services/calculo_service.dart';
+import 'services/historico_trocas_service.dart';
 import 'services/html_open_service.dart';
 import 'services/html_relatorio_service.dart';
 import 'services/pdf_download_service.dart';
@@ -18,6 +20,7 @@ import 'widgets/card_equipamento.dart';
 import 'widgets/card_revestimento.dart';
 import 'widgets/dashboard_cockpit_view.dart';
 import 'widgets/dialog_descartar_ciclo.dart';
+import 'widgets/dialog_evento_mandibula.dart';
 import 'widgets/dialog_nova_medicao.dart';
 import 'widgets/dialog_novo_ciclo.dart';
 import 'widgets/dialog_relatorio_opcoes.dart';
@@ -116,6 +119,9 @@ class _MainScreenState extends State<MainScreen> {
   Future<void> _adicionarCiclo(CicloRevestimento novoCiclo) async {
     try {
       await StorageService.salvarCiclo(novoCiclo);
+      await StorageService.salvarRegistroTroca(
+        HistoricoTrocasService.registroEmUsoFromCiclo(novoCiclo),
+      );
       await _carregarDados();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -177,6 +183,73 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
+  Future<void> _abrirModalEventoMandibula(
+    CicloRevestimento ciclo,
+    TipoEventoMandibula tipo,
+  ) async {
+    final horimetroAtual = ciclo.eventosMandibula.isNotEmpty
+        ? ciclo.eventosMandibula.last.horimetro
+        : (ciclo.horimetroInicialTractian ??
+            ciclo.medicaoInicial?.horimetro ??
+            0.0);
+    final invCount = ciclo.eventosMandibula
+        .where((e) => e.tipo == TipoEventoMandibula.inversao)
+        .length;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => DialogEventoMandibula(
+        ciclo: ciclo,
+        tipoInicial: tipo,
+        horimetroSugerido: horimetroAtual,
+        inversoesAtuais: invCount,
+        onSalvar: (evento) async {
+          try {
+            await StorageService.adicionarEventoMandibula(ciclo.cpf, evento);
+            await _carregarDados();
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    evento.tipo == TipoEventoMandibula.inversao
+                        ? 'Inversão registrada com sucesso!'
+                        : 'Verificação de fechamento salva!',
+                  ),
+                  backgroundColor: const Color(0xFF10B981),
+                ),
+              );
+            }
+          } catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Erro ao salvar evento: $e'),
+                  backgroundColor: const Color(0xFFEF4444),
+                ),
+              );
+            }
+          }
+        },
+      ),
+    );
+  }
+
+  Future<void> _removerEventoMandibula(String cpf, String eventoId) async {
+    try {
+      await StorageService.removerEventoMandibula(cpf, eventoId);
+      await _carregarDados();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erro ao remover evento: $e'),
+            backgroundColor: const Color(0xFFEF4444),
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _descartarCiclo(CicloRevestimento ciclo) async {
     await showDialog<void>(
       context: context,
@@ -187,7 +260,7 @@ class _MainScreenState extends State<MainScreen> {
         onConfirmar: (registro) async {
           try {
             await StorageService.salvarRegistroTroca(registro);
-            await StorageService.descartarCiclo(ciclo.cpf, registro.dataSaida);
+            await StorageService.descartarCiclo(ciclo.cpf, registro.dataReferencia);
             await _carregarDados();
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
@@ -247,6 +320,57 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
+  Future<void> _editarRegistroTroca(RegistroTroca registro) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => DialogDescartarCiclo(
+        registroEdicao: registro,
+        equipamentos: _equipamentos,
+        historicoTrocas: _historicoTrocas,
+        onConfirmar: (atualizado) async {
+          try {
+            await StorageService.salvarRegistroTroca(atualizado);
+            if (atualizado.isEmUso && atualizado.cpfCiclo != null) {
+              final cicloVinculado = _ciclos
+                  .where((c) => c.cpf == atualizado.cpfCiclo)
+                  .firstOrNull;
+              if (cicloVinculado != null) {
+                final cicloAtualizado = cicloVinculado.copyWith(
+                  dataInstalacao: atualizado.dataEntrada,
+                  numeroDoc: atualizado.numeroDoc,
+                  fabricante: atualizado.fabricante,
+                  perfil: atualizado.perfil,
+                  horimetroInicialTractian: atualizado.horimetroInicialTractian,
+                  horimetroInicialProd: atualizado.horimetroInicialProd,
+                  observacoes: atualizado.observacoes,
+                );
+                await StorageService.salvarCiclo(cicloAtualizado);
+              }
+            }
+            await _carregarDados();
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Registro do histórico atualizado com sucesso!'),
+                  backgroundColor: Color(0xFF10B981),
+                ),
+              );
+            }
+          } catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Erro ao atualizar registro: $e'),
+                  backgroundColor: const Color(0xFFEF4444),
+                ),
+              );
+            }
+          }
+        },
+      ),
+    );
+  }
+
   Future<void> _excluirRegistroTroca(String id) async {
     try {
       await StorageService.excluirRegistroTroca(id);
@@ -287,6 +411,12 @@ class _MainScreenState extends State<MainScreen> {
     if (confirmar == true) {
       try {
         await StorageService.excluirCiclo(cpf);
+        final emUsoDoc = _historicoTrocas
+            .where((r) => r.id == 'troca_$cpf' && r.isEmUso)
+            .firstOrNull;
+        if (emUsoDoc != null) {
+          await StorageService.excluirRegistroTroca(emUsoDoc.id);
+        }
         await _carregarDados();
       } catch (e) {
         if (mounted) {
@@ -535,6 +665,7 @@ class _MainScreenState extends State<MainScreen> {
             ? DashboardCockpitView(
                 equipamentos: _equipamentos,
                 ciclos: _ciclos,
+                historicoTrocas: _historicoTrocas,
                 onVerDetalhesEquipamento: (equipId) {
                   setState(() {
                     _equipamentoFiltroId = equipId;
@@ -556,6 +687,8 @@ class _MainScreenState extends State<MainScreen> {
                         registros: _historicoTrocas,
                         ciclos: _ciclos,
                         onRegistrarTrocaManual: _abrirModalTrocaManual,
+                        onRegistrarTrocaCiclo: _descartarCiclo,
+                        onEditarRegistro: _editarRegistroTroca,
                         onExcluirRegistro: _excluirRegistroTroca,
                       )
                     : const CalculadoraAvulsaView())),
@@ -738,8 +871,11 @@ class _MainScreenState extends State<MainScreen> {
           ...ciclosAtivos.map(
                 (c) => CardRevestimento(
               ciclo: c,
+              historicoTrocas: _historicoTrocas,
               onNovaMedicao: () => _abrirModalNovaMedicao(c),
               onRemoverMedicao: (mId) => _removerMedicao(c.cpf, mId),
+              onNovoEventoMandibula: (tipo) => _abrirModalEventoMandibula(c, tipo),
+              onRemoverEventoMandibula: (evId) => _removerEventoMandibula(c.cpf, evId),
               onDescartar: () => _descartarCiclo(c),
               onExcluir: () => _excluirCiclo(c.cpf),
             ),

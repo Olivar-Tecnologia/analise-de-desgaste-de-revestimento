@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/ciclo_revestimento.dart';
 import '../models/equipamento.dart';
+import '../models/evento_mandibula.dart';
 import '../models/medicao.dart';
 import '../models/registro_troca.dart';
 
@@ -148,6 +149,37 @@ class StorageService {
     await _colCiclos.doc(cpf).delete();
   }
 
+  /// Adiciona um evento de fechamento ou inversão em um ciclo de mandíbula (BR-01).
+  static Future<void> adicionarEventoMandibula(
+    String cpf,
+    EventoMandibula evento,
+  ) async {
+    final doc = await _colCiclos.doc(cpf).get();
+    if (!doc.exists) return;
+
+    final ciclo = CicloRevestimento.fromJson(doc.data()!);
+    final novosEventos = List<EventoMandibula>.from(ciclo.eventosMandibula)
+      ..add(evento);
+    novosEventos.sort((a, b) => a.data.compareTo(b.data));
+    final atualizado = ciclo.copyWith(eventosMandibula: novosEventos);
+    await _colCiclos.doc(cpf).set(atualizado.toJson());
+  }
+
+  /// Remove um evento de mandíbula pelo ID.
+  static Future<void> removerEventoMandibula(
+    String cpf,
+    String eventoId,
+  ) async {
+    final doc = await _colCiclos.doc(cpf).get();
+    if (!doc.exists) return;
+
+    final ciclo = CicloRevestimento.fromJson(doc.data()!);
+    final novosEventos =
+        ciclo.eventosMandibula.where((e) => e.id != eventoId).toList();
+    final atualizado = ciclo.copyWith(eventosMandibula: novosEventos);
+    await _colCiclos.doc(cpf).set(atualizado.toJson());
+  }
+
   /// Deleta todos os ciclos (reset completo).
   static Future<void> resetarDados() async {
     final snapshot = await _colCiclos.get();
@@ -170,7 +202,7 @@ class StorageService {
       final list = snapshot.docs
           .map((doc) => RegistroTroca.fromJson(doc.data()))
           .toList();
-      list.sort((a, b) => b.dataSaida.compareTo(a.dataSaida));
+      list.sort((a, b) => b.dataReferencia.compareTo(a.dataReferencia));
       return list;
     } catch (e) {
       return [];

@@ -4,7 +4,7 @@ class RegistroTroca {
   final String componenteNome; // 'Mandíbula Fixa', 'Mandíbula Móvel', 'Manto', 'Bojo'
   final String numeroDoc; // Nº Doc / Requisição SAP
   final DateTime dataEntrada;
-  final DateTime dataSaida;
+  final DateTime? dataSaida;
 
   // Horímetro Produção (soma das horas trabalhadas segundo planilha da mina)
   final double? horimetroInicialProd;
@@ -32,7 +32,7 @@ class RegistroTroca {
     required this.componenteNome,
     this.numeroDoc = '',
     required this.dataEntrada,
-    required this.dataSaida,
+    this.dataSaida,
     this.horimetroInicialProd,
     this.horimetroFinalProd,
     this.horasTrabalhadasProd,
@@ -57,6 +57,16 @@ class RegistroTroca {
     final s = status.trim().toLowerCase();
     return s == 'substituído' || s == 'substituido';
   }
+
+  bool get isEmUso => status.trim().toLowerCase() == 'em uso';
+
+  DateTime get dataReferencia => dataSaida ?? dataEntrada;
+
+  /// Registros com mais de 1000h (Prod ou Tractian) aparecem na tabela,
+  /// mas são desconsiderados nos cálculos de média e gráficos.
+  bool get isOutlierAcima1000 =>
+      (horasTrabalhadasTractian ?? 0.0) > 1000.0 ||
+      (horasTrabalhadasProd ?? 0.0) > 1000.0;
 
   RegistroTroca copyWith({
     String? id,
@@ -112,7 +122,7 @@ class RegistroTroca {
     'componenteNome': componenteNome,
     'numeroDoc': numeroDoc,
     'dataEntrada': dataEntrada.toIso8601String(),
-    'dataSaida': dataSaida.toIso8601String(),
+    'dataSaida': dataSaida?.toIso8601String(),
     'horimetroInicialProd': horimetroInicialProd,
     'horimetroFinalProd': horimetroFinalProd,
     'horasTrabalhadasProd': horasTrabalhadasProd,
@@ -136,7 +146,9 @@ class RegistroTroca {
     componenteNome: (json['componenteNome'] as String?) ?? '',
     numeroDoc: (json['numeroDoc'] as String?) ?? '',
     dataEntrada: DateTime.parse(json['dataEntrada'] as String),
-    dataSaida: DateTime.parse(json['dataSaida'] as String),
+    dataSaida: json['dataSaida'] != null
+        ? DateTime.parse(json['dataSaida'] as String)
+        : null,
     horimetroInicialProd: (json['horimetroInicialProd'] as num?)?.toDouble(),
     horimetroFinalProd: (json['horimetroFinalProd'] as num?)?.toDouble(),
     horasTrabalhadasProd: (json['horasTrabalhadasProd'] as num?)?.toDouble(),

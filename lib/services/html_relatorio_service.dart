@@ -868,7 +868,7 @@ class HtmlRelatorioService {
     <!-- 4. CORPO DIVIDIDO EM DUAS PARTES (PARTE DE CIMA: COMPONENTE 1, PARTE DE BAIXO: COMPONENTE 2) -->
 ''');
 
-    const List<double> regimesTabela = [24.0, 22.0, 19.0, 16.0, 15.0];
+    const List<double> regimesTabela = regimesOperacionaisPadrao;
 
     for (int i = 0; i < resultados.length; i++) {
       final res = resultados[i];
@@ -1005,7 +1005,7 @@ class HtmlRelatorioService {
 
           buffer.write('''
                 <tr $rowStyle>
-                  <td contenteditable="true">${fNum(reg, decimals: 0)} h/dia ${reg == 24.0 ? '(Contínuo)' : (reg == 16.0 ? '(2 Turnos)' : '')}</td>
+                  <td contenteditable="true">${labelRegimeOperacional(reg, comBarraDia: true)}</td>
                   <td contenteditable="true">${fNum(dias, decimals: 1)} dias (≈ ${fNum(dias, decimals: 0)} d)</td>
                   <td contenteditable="true"><b>${dateFormat.format(dt)}</b></td>
                 </tr>

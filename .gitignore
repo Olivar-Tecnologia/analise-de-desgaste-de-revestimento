@@ -53,6 +53,10 @@ firestore-debug.log*
 .env
 .env.*
 *.xlsx
+deploy.bat
+deploy.ps1
+/firebase.json
+.github
 
 # OS & Editor files
 .vscode/

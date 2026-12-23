@@ -1,3 +1,4 @@
+import 'evento_mandibula.dart';
 import 'medicao.dart';
 
 enum StatusCiclo {
@@ -21,6 +22,7 @@ class CicloRevestimento {
   final String? numeroDoc;
   final double? horimetroInicialProd;
   final double? horimetroInicialTractian;
+  final List<EventoMandibula> eventosMandibula;
 
   CicloRevestimento({
     required this.cpf,
@@ -38,6 +40,7 @@ class CicloRevestimento {
     this.numeroDoc,
     this.horimetroInicialProd,
     this.horimetroInicialTractian,
+    this.eventosMandibula = const [],
   });
 
   Medicao? get medicaoInicial {
@@ -76,6 +79,7 @@ class CicloRevestimento {
     String? numeroDoc,
     double? horimetroInicialProd,
     double? horimetroInicialTractian,
+    List<EventoMandibula>? eventosMandibula,
   }) {
     return CicloRevestimento(
       cpf: cpf ?? this.cpf,
@@ -93,6 +97,7 @@ class CicloRevestimento {
       numeroDoc: numeroDoc ?? this.numeroDoc,
       horimetroInicialProd: horimetroInicialProd ?? this.horimetroInicialProd,
       horimetroInicialTractian: horimetroInicialTractian ?? this.horimetroInicialTractian,
+      eventosMandibula: eventosMandibula ?? List.from(this.eventosMandibula),
     );
   }
 
@@ -112,6 +117,8 @@ class CicloRevestimento {
     if (numeroDoc != null) 'numeroDoc': numeroDoc,
     if (horimetroInicialProd != null) 'horimetroInicialProd': horimetroInicialProd,
     if (horimetroInicialTractian != null) 'horimetroInicialTractian': horimetroInicialTractian,
+    if (eventosMandibula.isNotEmpty)
+      'eventosMandibula': eventosMandibula.map((e) => e.toJson()).toList(),
   };
 
   factory CicloRevestimento.fromJson(Map<String, dynamic> json) => CicloRevestimento(
@@ -135,5 +142,9 @@ class CicloRevestimento {
     numeroDoc: json['numeroDoc'] as String?,
     horimetroInicialProd: (json['horimetroInicialProd'] as num?)?.toDouble(),
     horimetroInicialTractian: (json['horimetroInicialTractian'] as num?)?.toDouble(),
+    eventosMandibula: (json['eventosMandibula'] as List<dynamic>?)
+            ?.map((e) => EventoMandibula.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList() ??
+        [],
   );
 }

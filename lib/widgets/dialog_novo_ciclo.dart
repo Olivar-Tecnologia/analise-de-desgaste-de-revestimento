@@ -158,29 +158,34 @@ class _DialogNovoCicloState extends State<DialogNovoCiclo> {
       return;
     }
 
+    final bool isMandibula = widget.equipamento.tipo == TipoEquipamento.mandibula;
     final horimetro = _parse(_horimetroCtrl);
     final margem = _parse(_margemCtrl);
 
     final Map<String, double> espessurasNovas = {};
-    for (final p in pontosPadrao) {
-      final val = _parse(_espessuraNovaCtrls[p]!);
-      if (val <= 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Informe a espessura nova do ponto $p.')),
-        );
-        return;
+    if (!isMandibula) {
+      for (final p in pontosPadrao) {
+        final val = _parse(_espessuraNovaCtrls[p]!);
+        if (val <= 0) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Informe a espessura nova do ponto $p.')),
+          );
+          return;
+        }
+        espessurasNovas[p] = val;
       }
-      espessurasNovas[p] = val;
     }
 
     // Cria a Medição 0 (M0 - Inicial)
     final medicaoInicial = Medicao(
       id: 'm0_${DateTime.now().millisecondsSinceEpoch}',
       data: _dataInstalacao,
-      horimetro: horimetro,
+      horimetro: isMandibula ? (_parseOpt(_horIniTractianCtrl) ?? horimetro) : horimetro,
       tipo: TipoMedicao.inicial,
       espessuras: espessurasNovas,
-      observacoes: 'Medição inicial pré-montagem (novo)',
+      observacoes: isMandibula
+          ? 'Instalação inicial da mandíbula (controle por inversões)'
+          : 'Medição inicial pré-montagem (novo)',
     );
 
     final fabFinal = _fabricanteSel == 'OUTRO'
@@ -497,44 +502,68 @@ class _DialogNovoCicloState extends State<DialogNovoCiclo> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              if (widget.equipamento.tipo != TipoEquipamento.mandibula) ...[
+                const SizedBox(height: 16),
 
-              Text(
-                'Medição M0 — Espessuras Novas / Pré-montagem (mm)',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: colors.textSecondary),
-              ),
-              const SizedBox(height: 8),
+                Text(
+                  'Medição M0 — Espessuras Novas / Pré-montagem (mm)',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: colors.textSecondary),
+                ),
+                const SizedBox(height: 8),
 
-              // Pontos A, B, C, D
-              Row(
-                children: pontosPadrao.map((p) {
-                  return Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
-                      child: Column(
-                        children: [
-                          Text(
-                            'Ponto $p',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: corPonto[p],
+                // Pontos A, B, C, D
+                Row(
+                  children: pontosPadrao.map((p) {
+                    return Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: Column(
+                          children: [
+                            Text(
+                              'Ponto $p',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: corPonto[p],
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          TextField(
-                            controller: _espessuraNovaCtrls[p],
-                            textAlign: TextAlign.center,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                          ),
-                        ],
+                            const SizedBox(height: 4),
+                            TextField(
+                              controller: _espessuraNovaCtrls[p],
+                              textAlign: TextAlign.center,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  );
-                }).toList(),
-              ),
+                    );
+                  }).toList(),
+                ),
+              ] else ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: colors.accentInfoBg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: colors.primary.withValues(alpha: 0.35)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline, size: 17, color: colors.primaryLight),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Britador de Mandíbula (BR-01): o acompanhamento é feito em campo pelo fechamento (3.1/2") e registro de inversões, sem medição ultrassônica ABCD.',
+                          style: TextStyle(fontSize: 11, color: colors.textSecondary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
 
               TextField(

@@ -29,12 +29,58 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>revestimento_app</title>
+  <title>WearCover — Vida Útil de Revestimento</title>
   <link rel="manifest" href="manifest.json">
 
   <!-- Firebase Web JS SDKs -->
   </head>
 <body>
+  <script>
+    // Remove Service Workers e caches antigos apenas deste app (sem afetar outros sites ou cookies)
+    (function () {
+      var reloadedKey = 'wearcover_sw_cleaned';
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+          if (regs && regs.length > 0) {
+            Promise.all(regs.map(function (r) { return r.unregister(); })).then(function () {
+              if ('caches' in window) {
+                caches.keys().then(function (names) {
+                  return Promise.all(names.map(function (n) { return caches.delete(n); }));
+                }).then(function () {
+                  if (!sessionStorage.getItem(reloadedKey)) {
+                    sessionStorage.setItem(reloadedKey, '1');
+                    window.location.reload();
+                  }
+                });
+              }
+            });
+          }
+        });
+      }
+
+      // Verifica periodicamente se ha nova versao publicada no servidor
+      var currentBuild = null;
+      function checkVersion() {
+        fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (data) {
+            if (!data) return;
+            var signature = (data.version || '') + '+' + (data.build_number || '');
+            if (currentBuild === null) {
+              currentBuild = signature;
+            } else if (currentBuild !== signature) {
+              window.location.reload();
+            }
+          })
+          .catch(function () {});
+      }
+      checkVersion();
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') checkVersion();
+      });
+      setInterval(checkVersion, 5 * 60 * 1000);
+    })();
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

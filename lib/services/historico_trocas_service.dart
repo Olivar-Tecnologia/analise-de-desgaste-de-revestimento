@@ -1,3 +1,4 @@
+import '../models/ciclo_revestimento.dart';
 import '../models/registro_troca.dart';
 
 const List<String> fabricantesPadrao = [
@@ -24,74 +25,70 @@ const List<String> motivosTrocaPadrao = [
 ];
 
 enum DesempenhoTroca {
-  acima,       // > mediana * 1.05
-  naMediana,   // entre mediana * 0.95 e mediana * 1.05 (±5%)
-  abaixo,      // < mediana * 0.95
+  acima,        // > média * 1.05
+  naMedia,      // entre média * 0.95 e média * 1.05 (±5%)
+  abaixo,       // < média * 0.95
+  foraDaMedia,  // > 1000h (exibido na tabela, excluído dos cálculos)
+  emUso,        // Em uso atualmente (exibido na tabela, excluído dos cálculos)
   semReferencia,
 }
 
-class ResumoFornecedor {
-  final String fabricante;
+class ResumoAnual {
+  final int ano;
   final int quantidade;
-  final double medianaHoras;
   final double mediaHoras;
-  final double maxHoras;
-  final double minHoras;
-  final double medianaTonRom;
+  final double? variacaoPercentualAnterior;
 
-  const ResumoFornecedor({
-    required this.fabricante,
+  const ResumoAnual({
+    required this.ano,
     required this.quantidade,
-    required this.medianaHoras,
     required this.mediaHoras,
-    required this.maxHoras,
-    required this.minHoras,
-    required this.medianaTonRom,
+    this.variacaoPercentualAnterior,
   });
 }
 
 class AnaliseHistoricoTrocas {
-  /// Registros filtrados (equipamento + peça + fabricante) em ordem cronológica crescente (para gráfico)
+  /// Registros válidos (<= 1000h e Substituído) em ordem cronológica crescente (para gráfico)
   final List<RegistroTroca> registrosCronologicos;
 
-  /// Registros filtrados em ordem decrescente (mais recente primeiro, para tabela)
+  /// Registros exibidos na tabela (inclui 'Em uso' no topo, > 1000h e Substituídos)
   final List<RegistroTroca> registrosTabela;
 
-  /// Mediana de referência do conjunto (equipamento + peça, considerando todos os fabricantes)
-  final double medianaReferencia;
+  /// Média de referência do conjunto (equipamento + peça, todos os fabricantes, <= 1000h)
+  final double mediaReferencia;
 
-  /// Mediana dos registros filtrados (considerando também o filtro de fabricante)
-  final double medianaFiltrada;
-
-  /// Média aritmética dos registros filtrados (informativa)
+  /// Média dos registros filtrados (considerando também fabricante/ano, <= 1000h)
   final double mediaFiltrada;
 
-  /// Maior tempo (horas Tractian) dentro do filtro atual
+  /// Maior tempo (horas Tractian, <= 1000h) dentro do filtro atual
   final RegistroTroca? registroRecorde;
 
-  /// Troca mais recente dentro do filtro atual
+  /// Troca válida mais recente dentro do filtro atual (<= 1000h)
   final RegistroTroca? ultimaTroca;
 
-  /// Desempenho da última troca frente à mediana de referência (±5%)
+  /// Desempenho da última troca frente à média de referência (±5%)
   final DesempenhoTroca desempenhoUltimaTroca;
 
-  /// Mediana de Ton ROM processada no filtro atual
-  final double medianaTonRom;
+  /// Média de Ton ROM processada no filtro atual (<= 1000h)
+  final double mediaTonRom;
 
-  /// Ranking por fornecedor (baseado no equipamento + peça selecionados, para comparação)
-  final List<ResumoFornecedor> resumosPorFornecedor;
+  /// Evolução anual da vida útil média (2024, 2025, 2026...)
+  final List<ResumoAnual> evolucaoAnual;
+
+  /// Quantidade de registros excluídos dos cálculos por ultrapassarem 1000h
+  final int qtdForaDaMedia;
 
   const AnaliseHistoricoTrocas({
     required this.registrosCronologicos,
     required this.registrosTabela,
-    required this.medianaReferencia,
-    required this.medianaFiltrada,
+    required this.mediaReferencia,
     required this.mediaFiltrada,
     required this.registroRecorde,
     required this.ultimaTroca,
     required this.desempenhoUltimaTroca,
-    required this.medianaTonRom,
-    required this.resumosPorFornecedor,
+    required this.mediaTonRom,
+    required this.evolucaoAnual,
+    required this.qtdForaDaMedia,
   });
 }
 
@@ -104,57 +101,104 @@ class HistoricoTrocasService {
     return limpo;
   }
 
-  /// Calcula a mediana de uma lista de valores positivos
-  static double calcularMediana(List<double> valores) {
-    final ordenados = valores.where((v) => v > 0).toList()..sort();
-    if (ordenados.isEmpty) return 0.0;
-    final n = ordenados.length;
-    if (n.isOdd) {
-      return ordenados[n ~/ 2];
-    }
-    return (ordenados[n ~/ 2 - 1] + ordenados[n ~/ 2]) / 2.0;
-  }
-
+  /// Calcula a média aritmética de uma lista de valores positivos
   static double calcularMedia(List<double> valores) {
     final validos = valores.where((v) => v > 0).toList();
     if (validos.isEmpty) return 0.0;
     return validos.reduce((a, b) => a + b) / validos.length;
   }
 
-  /// Classifica um tempo trabalhado frente à mediana com tolerância de ±5%
-  static DesempenhoTroca avaliarDesempenho(double horas, double medianaReferencia) {
-    if (medianaReferencia <= 0 || horas <= 0) {
+  /// Classifica um tempo trabalhado frente à média com tolerância de ±5%
+  static DesempenhoTroca avaliarDesempenho(double horas, double mediaReferencia) {
+    if (mediaReferencia <= 0 || horas <= 0) {
       return DesempenhoTroca.semReferencia;
     }
-    if (horas > medianaReferencia * 1.05) {
+    if (horas > mediaReferencia * 1.05) {
       return DesempenhoTroca.acima;
     }
-    if (horas < medianaReferencia * 0.95) {
+    if (horas < mediaReferencia * 0.95) {
       return DesempenhoTroca.abaixo;
     }
-    return DesempenhoTroca.naMediana;
+    return DesempenhoTroca.naMedia;
   }
 
-  /// Retorna a variação percentual em relação à mediana
-  static double variacaoPercentual(double horas, double medianaReferencia) {
-    if (medianaReferencia <= 0) return 0.0;
-    return ((horas - medianaReferencia) / medianaReferencia) * 100.0;
+  /// Avalia um registro completo (marcando Em uso e > 1000h)
+  static DesempenhoTroca avaliarRegistro(RegistroTroca r, double mediaReferencia) {
+    if (r.isEmUso) {
+      return DesempenhoTroca.emUso;
+    }
+    if (r.isOutlierAcima1000) {
+      return DesempenhoTroca.foraDaMedia;
+    }
+    return avaliarDesempenho(r.horasBase, mediaReferencia);
   }
 
-  /// Gera análise completa considerando APENAS registros com status "Substituído"
+  /// Retorna a variação percentual em relação à média
+  static double variacaoPercentual(double horas, double mediaReferencia) {
+    if (mediaReferencia <= 0) return 0.0;
+    return ((horas - mediaReferencia) / mediaReferencia) * 100.0;
+  }
+
+  /// Converte um CicloRevestimento ativo em um RegistroTroca com status "Em uso"
+  static RegistroTroca registroEmUsoFromCiclo(CicloRevestimento c) {
+    return RegistroTroca(
+      id: 'troca_${c.cpf}',
+      equipamentoId: c.equipamentoId,
+      componenteNome: c.componenteNome,
+      numeroDoc: c.numeroDoc ?? '',
+      dataEntrada: c.dataInstalacao,
+      dataSaida: null,
+      horimetroInicialProd: c.horimetroInicialProd,
+      horimetroInicialTractian: c.horimetroInicialTractian,
+      diasEmOperacao: DateTime.now().difference(c.dataInstalacao).inDays.clamp(0, 99999),
+      perfil: c.perfil ?? '',
+      fabricante: c.fabricante ?? '',
+      motivoTroca: '',
+      status: 'Em uso',
+      observacoes: c.observacoes ?? '',
+      cpfCiclo: c.cpf,
+    );
+  }
+
+  /// Combina os registros persistidos com ciclos ativos ainda não espelhados em historico_trocas
+  static List<RegistroTroca> combinarComCiclosAtivos(
+    List<RegistroTroca> registros,
+    List<CicloRevestimento> ciclos,
+  ) {
+    final combinados = List<RegistroTroca>.from(registros);
+    final cpfsJaPresentes = registros
+        .where((r) => r.cpfCiclo != null && r.cpfCiclo!.isNotEmpty)
+        .map((r) => r.cpfCiclo!)
+        .toSet();
+
+    for (final c in ciclos) {
+      if (c.status == StatusCiclo.ativo && !cpfsJaPresentes.contains(c.cpf)) {
+        combinados.add(registroEmUsoFromCiclo(c));
+      }
+    }
+    return combinados;
+  }
+
+  /// Gera análise completa:
+  /// - Cálculos e gráficos consideram APENAS Substituídos com <= 1000h (Média ±5%)
+  /// - A tabela exibe Substituídos (incluindo > 1000h) e revestimentos "Em uso" no topo
   static AnaliseHistoricoTrocas analisar({
     required List<RegistroTroca> todosRegistros,
+    List<CicloRevestimento> ciclosAtivos = const [],
     String? equipamentoId,
     String? componenteNome,
     String? fabricante,
+    int? anoFiltro,
   }) {
-    // 1. Apenas Substituídos com horas válidas (exclui Invertido do BR-01)
-    final substituidos = todosRegistros
+    final fonteCompleta = combinarComCiclosAtivos(todosRegistros, ciclosAtivos);
+
+    // 1. Apenas Substituídos com horas válidas (para cálculos) e Em uso (apenas tabela)
+    final substituidos = fonteCompleta
         .where((r) => r.isSubstituido && r.horasBase > 0)
         .toList();
+    final emUso = fonteCompleta.where((r) => r.isEmUso).toList();
 
-    // 2. Filtro por Equipamento e Peça (base de referência do conjunto)
-    final baseConjunto = substituidos.where((r) {
+    bool passaEquipEPeca(RegistroTroca r) {
       if (equipamentoId != null && equipamentoId != 'TODOS' && r.equipamentoId != equipamentoId) {
         return false;
       }
@@ -162,61 +206,82 @@ class HistoricoTrocasService {
         return false;
       }
       return true;
-    }).toList();
-
-    final medianaReferencia = calcularMediana(
-      baseConjunto.map((r) => r.horasBase).toList(),
-    );
-
-    // 3. Agrupamento por fornecedor (sem separar variantes como ONIX ESPECIAL/USADA)
-    final Map<String, List<RegistroTroca>> porFab = {};
-    for (final r in baseConjunto) {
-      final fabNorm = normalizarFabricante(r.fabricante);
-      porFab.putIfAbsent(fabNorm, () => []).add(r);
     }
 
-    final List<ResumoFornecedor> resumos = porFab.entries.map((entry) {
-      final horasList = entry.value.map((r) => r.horasBase).toList();
-      final tonList = entry.value
-          .map((r) => r.tonRomProcessada ?? 0.0)
-          .where((t) => t > 0)
-          .toList();
+    // 2. Filtro por Equipamento e Peça (base de referência do conjunto)
+    final baseConjunto = substituidos.where(passaEquipEPeca).toList();
+    final emUsoConjunto = emUso.where(passaEquipEPeca).toList();
 
-      horasList.sort();
-      return ResumoFornecedor(
-        fabricante: entry.key,
-        quantidade: entry.value.length,
-        medianaHoras: calcularMediana(horasList),
-        mediaHoras: calcularMedia(horasList),
-        maxHoras: horasList.isNotEmpty ? horasList.last : 0.0,
-        minHoras: horasList.isNotEmpty ? horasList.first : 0.0,
-        medianaTonRom: calcularMediana(tonList),
-      );
-    }).toList()
-      ..sort((a, b) => b.medianaHoras.compareTo(a.medianaHoras));
+    // Excluir > 1000h da conta da média de referência
+    final baseCalculavel = baseConjunto.where((r) => !r.isOutlierAcima1000).toList();
+    final mediaReferencia = calcularMedia(
+      baseCalculavel.map((r) => r.horasBase).toList(),
+    );
 
-    // 4. Filtro final com Fabricante selecionado
-    final filtrados = (fabricante != null && fabricante != 'TODOS')
-        ? baseConjunto
-            .where((r) => normalizarFabricante(r.fabricante) == normalizarFabricante(fabricante))
-            .toList()
-        : List<RegistroTroca>.from(baseConjunto);
+    bool passaFabricante(RegistroTroca r) {
+      if (fabricante == null || fabricante == 'TODOS') return true;
+      return normalizarFabricante(r.fabricante) == normalizarFabricante(fabricante);
+    }
 
-    final cronologicos = List<RegistroTroca>.from(filtrados)
-      ..sort((a, b) => a.dataSaida.compareTo(b.dataSaida));
+    // 3. Filtro por Fabricante (antes do filtro de ano, para o gráfico anual mostrar todos os anos)
+    final filtradosSemAno = baseConjunto.where(passaFabricante).toList();
+    final emUsoFiltrados = emUsoConjunto.where(passaFabricante).toList();
 
-    final tabela = List<RegistroTroca>.from(filtrados)
-      ..sort((a, b) => b.dataSaida.compareTo(a.dataSaida));
+    final calculaveisSemAno =
+        filtradosSemAno.where((r) => !r.isOutlierAcima1000).toList();
 
-    final horasFiltradas = cronologicos.map((r) => r.horasBase).toList();
-    final medianaFiltrada = calcularMediana(horasFiltradas);
-    final mediaFiltrada = calcularMedia(horasFiltradas);
+    // Agrupamento anual (2024, 2025, 2026...) apenas com Substituído <= 1000h
+    final Map<int, List<double>> porAno = {};
+    for (final r in calculaveisSemAno) {
+      porAno.putIfAbsent(r.dataReferencia.year, () => []).add(r.horasBase);
+    }
+    final anosOrdenados = porAno.keys.toList()..sort();
+    final List<ResumoAnual> evolucaoAnual = [];
+    double? mediaAnterior;
+    for (final ano in anosOrdenados) {
+      final vals = porAno[ano]!;
+      final mediaAno = calcularMedia(vals);
+      final double? varPct = (mediaAnterior != null && mediaAnterior > 0)
+          ? ((mediaAno - mediaAnterior) / mediaAnterior) * 100.0
+          : null;
+      evolucaoAnual.add(ResumoAnual(
+        ano: ano,
+        quantidade: vals.length,
+        mediaHoras: mediaAno,
+        variacaoPercentualAnterior: varPct,
+      ));
+      mediaAnterior = mediaAno;
+    }
 
-    final tonFiltradas = cronologicos
+    // 4. Filtro final com Ano (se selecionado no gráfico anual)
+    final filtradosFinais = anoFiltro != null
+        ? filtradosSemAno.where((r) => r.dataReferencia.year == anoFiltro).toList()
+        : filtradosSemAno;
+
+    final emUsoFinais = anoFiltro != null
+        ? emUsoFiltrados.where((r) => r.dataEntrada.year == anoFiltro).toList()
+        : emUsoFiltrados;
+
+    // Tabela: Em uso no topo (ordenado por entrada decrescente) + Substituídos (por saída decrescente)
+    emUsoFinais.sort((a, b) => b.dataEntrada.compareTo(a.dataEntrada));
+    final substituidosTabela = List<RegistroTroca>.from(filtradosFinais)
+      ..sort((a, b) => b.dataReferencia.compareTo(a.dataReferencia));
+    final tabela = [...emUsoFinais, ...substituidosTabela];
+
+    final calculaveisFinais =
+        filtradosFinais.where((r) => !r.isOutlierAcima1000).toList();
+
+    final cronologicos = List<RegistroTroca>.from(calculaveisFinais)
+      ..sort((a, b) => a.dataReferencia.compareTo(b.dataReferencia));
+
+    final horasValidas = cronologicos.map((r) => r.horasBase).toList();
+    final mediaFiltrada = calcularMedia(horasValidas);
+
+    final tonValidas = cronologicos
         .map((r) => r.tonRomProcessada ?? 0.0)
         .where((t) => t > 0)
         .toList();
-    final medianaTonRom = calcularMediana(tonFiltradas);
+    final mediaTonRom = calcularMedia(tonValidas);
 
     RegistroTroca? recorde;
     for (final r in cronologicos) {
@@ -225,27 +290,31 @@ class HistoricoTrocasService {
       }
     }
 
-    final ultimaTroca = tabela.isNotEmpty ? tabela.first : null;
+    final validosDecrescente = List<RegistroTroca>.from(calculaveisFinais)
+      ..sort((a, b) => b.dataReferencia.compareTo(a.dataReferencia));
+    final ultimaTroca = validosDecrescente.isNotEmpty ? validosDecrescente.first : null;
     final desempenhoUltima = ultimaTroca != null
-        ? avaliarDesempenho(ultimaTroca.horasBase, medianaReferencia)
+        ? avaliarDesempenho(ultimaTroca.horasBase, mediaReferencia)
         : DesempenhoTroca.semReferencia;
+
+    final qtdFora = filtradosFinais.where((r) => r.isOutlierAcima1000).length;
 
     return AnaliseHistoricoTrocas(
       registrosCronologicos: cronologicos,
       registrosTabela: tabela,
-      medianaReferencia: medianaReferencia,
-      medianaFiltrada: medianaFiltrada,
+      mediaReferencia: mediaReferencia,
       mediaFiltrada: mediaFiltrada,
       registroRecorde: recorde,
       ultimaTroca: ultimaTroca,
       desempenhoUltimaTroca: desempenhoUltima,
-      medianaTonRom: medianaTonRom,
-      resumosPorFornecedor: resumos,
+      mediaTonRom: mediaTonRom,
+      evolucaoAnual: evolucaoAnual,
+      qtdForaDaMedia: qtdFora,
     );
   }
 
   /// Sugere os horímetros iniciais (Tractian e Prod) com base na última troca
-  /// registrada para o mesmo equipamento e componente.
+  /// substituída registrada para o mesmo equipamento e componente.
   static ({double? tractian, double? prod}) sugerirHorimetrosIniciais(
     List<RegistroTroca> historico,
     String equipamentoId,
@@ -253,10 +322,11 @@ class HistoricoTrocasService {
   ) {
     final candidatos = historico
         .where((r) =>
+            r.isSubstituido &&
             r.equipamentoId == equipamentoId &&
             r.componenteNome == componenteNome)
         .toList()
-      ..sort((a, b) => b.dataSaida.compareTo(a.dataSaida));
+      ..sort((a, b) => b.dataReferencia.compareTo(a.dataReferencia));
 
     if (candidatos.isEmpty) {
       return (tractian: null, prod: null);

@@ -11,6 +11,7 @@ import '../theme/app_theme.dart';
 /// ou lançar manualmente uma troca concluída no histórico.
 class DialogDescartarCiclo extends StatefulWidget {
   final CicloRevestimento? ciclo;
+  final RegistroTroca? registroEdicao;
   final List<Equipamento> equipamentos;
   final List<RegistroTroca> historicoTrocas;
   final Function(RegistroTroca registro) onConfirmar;
@@ -18,6 +19,7 @@ class DialogDescartarCiclo extends StatefulWidget {
   const DialogDescartarCiclo({
     super.key,
     this.ciclo,
+    this.registroEdicao,
     required this.equipamentos,
     this.historicoTrocas = const [],
     required this.onConfirmar,
@@ -49,14 +51,22 @@ class _DialogDescartarCicloState extends State<DialogDescartarCiclo> {
   String _motivoSel = motivosTrocaPadrao.first;
   bool _syncingProd = false;
 
-  bool get _isManual => widget.ciclo == null;
+  bool get _isEdit => widget.registroEdicao != null;
+  bool get _isEditEmUso => _isEdit && widget.registroEdicao!.isEmUso;
+  bool get _isManual => widget.ciclo == null && !_isEdit;
 
   @override
   void initState() {
     super.initState();
     final c = widget.ciclo;
+    final reg = widget.registroEdicao;
 
-    if (c != null) {
+    if (reg != null) {
+      _equipamentoId = reg.equipamentoId;
+      _componenteNome = reg.componenteNome;
+      _dataEntrada = reg.dataEntrada;
+      _dataSaida = reg.dataSaida ?? DateTime.now();
+    } else if (c != null) {
       _equipamentoId = c.equipamentoId;
       _componenteNome = c.componenteNome;
       _dataEntrada = c.dataInstalacao;
@@ -69,12 +79,12 @@ class _DialogDescartarCicloState extends State<DialogDescartarCiclo> {
       _dataEntrada = DateTime.now().subtract(const Duration(days: 30));
     }
 
-    _numDocCtrl = TextEditingController(text: c?.numeroDoc ?? '');
+    _numDocCtrl = TextEditingController(text: reg?.numeroDoc ?? c?.numeroDoc ?? '');
     _fabOutroCtrl = TextEditingController();
     _perfilOutroCtrl = TextEditingController();
-    _obsCtrl = TextEditingController(text: c?.observacoes ?? '');
+    _obsCtrl = TextEditingController(text: reg?.observacoes ?? c?.observacoes ?? '');
 
-    final fabRaw = (c?.fabricante ?? '').trim().toUpperCase();
+    final fabRaw = (reg?.fabricante ?? c?.fabricante ?? '').trim().toUpperCase();
     if (fabRaw.isNotEmpty) {
       final fabNorm = HistoricoTrocasService.normalizarFabricante(fabRaw);
       if (fabricantesPadrao.contains(fabNorm)) {
@@ -85,7 +95,7 @@ class _DialogDescartarCicloState extends State<DialogDescartarCiclo> {
       }
     }
 
-    final perfilRaw = (c?.perfil ?? '').trim();
+    final perfilRaw = (reg?.perfil ?? c?.perfil ?? '').trim();
     if (perfilRaw.isNotEmpty) {
       if (perfisPadrao.contains(perfilRaw)) {
         _perfilSel = perfilRaw;
@@ -97,26 +107,44 @@ class _DialogDescartarCicloState extends State<DialogDescartarCiclo> {
       _perfilSel = _equipamentoId == 'BR-01' ? 'D-WT' : 'Grosso';
     }
 
+    if (reg != null && motivosTrocaPadrao.contains(reg.motivoTroca)) {
+      _motivoSel = reg.motivoTroca;
+    }
+
     final sugeridos = HistoricoTrocasService.sugerirHorimetrosIniciais(
       widget.historicoTrocas,
       _equipamentoId,
       _componenteNome,
     );
 
-    final iniTractian = c?.horimetroInicialTractian ?? sugeridos.tractian;
-    final iniProd = c?.horimetroInicialProd ?? sugeridos.prod;
+    final iniTractian = reg != null
+        ? reg.horimetroInicialTractian
+        : (c?.horimetroInicialTractian ?? sugeridos.tractian);
+    final iniProd = reg != null
+        ? reg.horimetroInicialProd
+        : (c?.horimetroInicialProd ?? sugeridos.prod);
 
     _horIniTractianCtrl = TextEditingController(
       text: iniTractian != null ? iniTractian.toStringAsFixed(0) : '',
     );
-    _horFimTractianCtrl = TextEditingController();
+    _horFimTractianCtrl = TextEditingController(
+      text: reg?.horimetroFinalTractian != null
+          ? reg!.horimetroFinalTractian!.toStringAsFixed(0)
+          : '',
+    );
 
     _horIniProdCtrl = TextEditingController(
       text: iniProd != null ? _fmtNum(iniProd) : '',
     );
-    _horFimProdCtrl = TextEditingController();
-    _horasProdCtrl = TextEditingController();
-    _tonCtrl = TextEditingController();
+    _horFimProdCtrl = TextEditingController(
+      text: reg?.horimetroFinalProd != null ? _fmtNum(reg!.horimetroFinalProd!) : '',
+    );
+    _horasProdCtrl = TextEditingController(
+      text: reg?.horasTrabalhadasProd != null ? _fmtNum(reg!.horasTrabalhadasProd!) : '',
+    );
+    _tonCtrl = TextEditingController(
+      text: reg?.tonRomProcessada != null ? reg!.tonRomProcessada!.toStringAsFixed(0) : '',
+    );
   }
 
   String _fmtNum(double v) =>
@@ -212,6 +240,34 @@ class _DialogDescartarCicloState extends State<DialogDescartarCiclo> {
 
   void _salvar() {
     final iniTract = _parseOpt(_horIniTractianCtrl);
+    final iniProd = _parseOpt(_horIniProdCtrl);
+
+    final fabricanteFinal = _fabricanteSel == 'OUTRO'
+        ? HistoricoTrocasService.normalizarFabricante(_fabOutroCtrl.text)
+        : _fabricanteSel;
+    final perfilFinal = _perfilSel == 'OUTRO'
+        ? _perfilOutroCtrl.text.trim()
+        : _perfilSel;
+
+    if (_isEditEmUso) {
+      final regOriginal = widget.registroEdicao!;
+      final registroAtualizado = regOriginal.copyWith(
+        equipamentoId: _equipamentoId,
+        componenteNome: _componenteNome,
+        numeroDoc: _numDocCtrl.text.trim(),
+        dataEntrada: _dataEntrada,
+        horimetroInicialProd: iniProd,
+        horimetroInicialTractian: iniTract,
+        diasEmOperacao: DateTime.now().difference(_dataEntrada).inDays.clamp(0, 99999),
+        perfil: perfilFinal,
+        fabricante: fabricanteFinal,
+        observacoes: _obsCtrl.text.trim(),
+      );
+      widget.onConfirmar(registroAtualizado);
+      Navigator.of(context).pop();
+      return;
+    }
+
     final fimTract = _parseOpt(_horFimTractianCtrl);
 
     if (iniTract == null || fimTract == null) {
@@ -225,7 +281,6 @@ class _DialogDescartarCicloState extends State<DialogDescartarCiclo> {
 
     final hrsTract = fimTract - iniTract;
 
-    final iniProd = _parseOpt(_horIniProdCtrl);
     final hrsProdDirect = _parseOpt(_horasProdCtrl);
     var fimProd = _parseOpt(_horFimProdCtrl);
     double? hrsProd = hrsProdDirect;
@@ -245,18 +300,13 @@ class _DialogDescartarCicloState extends State<DialogDescartarCiclo> {
     final horasDiv = (hrsProd != null && hrsProd > 0) ? hrsProd : hrsTract;
     final tonH = (ton != null && horasDiv > 0) ? ton / horasDiv : null;
 
-    final fabricanteFinal = _fabricanteSel == 'OUTRO'
-        ? HistoricoTrocasService.normalizarFabricante(_fabOutroCtrl.text)
-        : _fabricanteSel;
-    final perfilFinal = _perfilSel == 'OUTRO'
-        ? _perfilOutroCtrl.text.trim()
-        : _perfilSel;
-
     final dias = _dataSaida.difference(_dataEntrada).inDays.clamp(0, 99999);
 
-    final idRegistro = widget.ciclo != null
-        ? 'troca_${widget.ciclo!.cpf}_${DateTime.now().millisecondsSinceEpoch}'
-        : 'troca_${_equipamentoId.replaceAll('-', '')}_${DateTime.now().millisecondsSinceEpoch}';
+    final idRegistro = _isEdit
+        ? widget.registroEdicao!.id
+        : (widget.ciclo != null
+            ? 'troca_${widget.ciclo!.cpf}'
+            : 'troca_${_equipamentoId.replaceAll('-', '')}_${DateTime.now().millisecondsSinceEpoch}');
 
     final registro = RegistroTroca(
       id: idRegistro,
@@ -277,9 +327,9 @@ class _DialogDescartarCicloState extends State<DialogDescartarCiclo> {
       perfil: perfilFinal,
       fabricante: fabricanteFinal,
       motivoTroca: _motivoSel,
-      status: 'Substituído',
+      status: _isEdit ? widget.registroEdicao!.status : 'Substituído',
       observacoes: _obsCtrl.text.trim(),
-      cpfCiclo: widget.ciclo?.cpf,
+      cpfCiclo: widget.registroEdicao?.cpfCiclo ?? widget.ciclo?.cpf,
     );
 
     widget.onConfirmar(registro);
@@ -328,9 +378,13 @@ class _DialogDescartarCicloState extends State<DialogDescartarCiclo> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _isManual
-                      ? 'Registrar Troca no Histórico'
-                      : 'Registrar Troca / Descarte',
+                  _isEditEmUso
+                      ? 'Editar Revestimento Em Uso'
+                      : (_isEdit
+                          ? 'Editar Registro de Troca'
+                          : (_isManual
+                              ? 'Registrar Troca no Histórico'
+                              : 'Registrar Troca / Descarte')),
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -338,9 +392,11 @@ class _DialogDescartarCicloState extends State<DialogDescartarCiclo> {
                   ),
                 ),
                 Text(
-                  _isManual
-                      ? 'Alimentará os gráficos e tabela de trocas'
-                      : '${widget.ciclo!.equipamentoId} · ${widget.ciclo!.componenteNome} (CPF ${widget.ciclo!.cpf})',
+                  _isEdit
+                      ? '$_equipamentoId · $_componenteNome (Correção de dados)'
+                      : (_isManual
+                          ? 'Alimentará os gráficos e tabela de trocas'
+                          : '${widget.ciclo!.equipamentoId} · ${widget.ciclo!.componenteNome} (CPF ${widget.ciclo!.cpf})'),
                   style: TextStyle(fontSize: 12, color: colors.textSecondary),
                 ),
               ],
@@ -355,7 +411,7 @@ class _DialogDescartarCicloState extends State<DialogDescartarCiclo> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (_isManual) ...[
+              if (_isManual || (_isEdit && !_isEditEmUso)) ...[
                 Row(
                   children: [
                     Expanded(
@@ -412,7 +468,7 @@ class _DialogDescartarCicloState extends State<DialogDescartarCiclo> {
                 children: [
                   Expanded(
                     child: InkWell(
-                      onTap: _isManual
+                      onTap: (_isManual || _isEdit)
                           ? () async {
                               final picked = await showDatePicker(
                                 context: context,
@@ -432,36 +488,40 @@ class _DialogDescartarCicloState extends State<DialogDescartarCiclo> {
                           df.format(_dataEntrada),
                           style: TextStyle(
                             fontSize: 13,
-                            color: _isManual ? colors.textPrimary : colors.textSecondary,
+                            color: (_isManual || _isEdit)
+                                ? colors.textPrimary
+                                : colors.textSecondary,
                           ),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: InkWell(
-                      onTap: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: _dataSaida,
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime(2035),
-                        );
-                        if (picked != null) setState(() => _dataSaida = picked);
-                      },
-                      child: InputDecorator(
-                        decoration: const InputDecoration(
-                          labelText: 'Data Troca / Saída',
-                          prefixIcon: Icon(Icons.event, size: 15),
-                        ),
-                        child: Text(
-                          df.format(_dataSaida),
-                          style: TextStyle(fontSize: 13, color: colors.textPrimary),
+                  if (!_isEditEmUso) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: InkWell(
+                        onTap: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: _dataSaida,
+                            firstDate: DateTime(2020),
+                            lastDate: DateTime(2035),
+                          );
+                          if (picked != null) setState(() => _dataSaida = picked);
+                        },
+                        child: InputDecorator(
+                          decoration: const InputDecoration(
+                            labelText: 'Data Troca / Saída',
+                            prefixIcon: Icon(Icons.event, size: 15),
+                          ),
+                          child: Text(
+                            df.format(_dataSaida),
+                            style: TextStyle(fontSize: 13, color: colors.textPrimary),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
               const SizedBox(height: 12),
@@ -607,19 +667,21 @@ class _DialogDescartarCicloState extends State<DialogDescartarCiclo> {
                             onChanged: (_) => setState(() {}),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextField(
-                            controller: _horFimTractianCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                            decoration: const InputDecoration(
-                              labelText: 'Final Tractian (h) *',
-                              hintText: 'Leitura na troca',
+                        if (!_isEditEmUso) ...[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: _horFimTractianCtrl,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+                              decoration: const InputDecoration(
+                                labelText: 'Final Tractian (h) *',
+                                hintText: 'Leitura na troca',
+                              ),
+                              onChanged: (_) => setState(() {}),
                             ),
-                            onChanged: (_) => setState(() {}),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -677,26 +739,28 @@ class _DialogDescartarCicloState extends State<DialogDescartarCiclo> {
                             onChanged: _onHorFimProdChanged,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: _horFimProdCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                            decoration: const InputDecoration(labelText: 'Final Prod (h)'),
-                            onChanged: _onHorFimProdChanged,
+                        if (!_isEditEmUso) ...[
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: _horFimProdCtrl,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+                              decoration: const InputDecoration(labelText: 'Final Prod (h)'),
+                              onChanged: _onHorFimProdChanged,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: _horasProdCtrl,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                            decoration: const InputDecoration(labelText: 'Horas Trab. Prod'),
-                            onChanged: _onHorasProdChanged,
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: _horasProdCtrl,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+                              decoration: const InputDecoration(labelText: 'Horas Trab. Prod'),
+                              onChanged: _onHorasProdChanged,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ],
@@ -704,40 +768,42 @@ class _DialogDescartarCicloState extends State<DialogDescartarCiclo> {
               ),
               const SizedBox(height: 12),
 
-              // Ton ROM Processada
-              Row(
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: TextField(
-                      controller: _tonCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                      decoration: const InputDecoration(
-                        labelText: 'Ton ROM Processada (t)',
-                        hintText: 'Ex: 273556',
-                        prefixIcon: Icon(Icons.scale_outlined, size: 16),
+              if (!_isEditEmUso) ...[
+                // Ton ROM Processada
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: _tonCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+                        decoration: const InputDecoration(
+                          labelText: 'Ton ROM Processada (t)',
+                          hintText: 'Ex: 273556',
+                          prefixIcon: Icon(Icons.scale_outlined, size: 16),
+                        ),
+                        onChanged: (_) => setState(() {}),
                       ),
-                      onChanged: (_) => setState(() {}),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: InputDecorator(
-                      decoration: const InputDecoration(labelText: 'Ton / Hora'),
-                      child: Text(
-                        tonH != null ? '${tonH.toStringAsFixed(1)} t/h' : '—',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: colors.textPrimary,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: InputDecorator(
+                        decoration: const InputDecoration(labelText: 'Ton / Hora'),
+                        child: Text(
+                          tonH != null ? '${tonH.toStringAsFixed(1)} t/h' : '—',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: colors.textPrimary,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
+                  ],
+                ),
+                const SizedBox(height: 12),
+              ],
 
               TextField(
                 controller: _obsCtrl,
@@ -759,7 +825,11 @@ class _DialogDescartarCicloState extends State<DialogDescartarCiclo> {
         ElevatedButton.icon(
           onPressed: _salvar,
           icon: const Icon(Icons.check, size: 18),
-          label: Text(_isManual ? 'Salvar no Histórico' : 'Confirmar Troca / Descarte'),
+          label: Text(
+            _isEdit
+                ? 'Salvar Alterações'
+                : (_isManual ? 'Salvar no Histórico' : 'Confirmar Troca / Descarte'),
+          ),
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFFEAB308),
             foregroundColor: Colors.black,
