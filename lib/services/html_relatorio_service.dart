@@ -34,15 +34,17 @@ class HtmlRelatorioService {
 
     for (final res in resultados) {
       if (res.horasRestantes != null) {
-        if (menorHorasGargalo == null || res.horasRestantes! < menorHorasGargalo) {
+        if (menorHorasGargalo == null ||
+            res.horasRestantes! < menorHorasGargalo) {
           menorHorasGargalo = res.horasRestantes;
           resultadoGargalo = res;
         }
       }
     }
 
-    final String componentesNomes =
-        equipamento.componentes.map((c) => c.nome).join(' e ');
+    final String componentesNomes = equipamento.componentes
+        .map((c) => c.nome)
+        .join(' e ');
 
     // Helpers de formatação pt-BR
     String fNum(double? val, {int decimals = 1, bool dropZeroDecimal = true}) {
@@ -68,7 +70,11 @@ class HtmlRelatorioService {
     }
 
     // Calcula a data estimada a partir da data base da última medição
-    DateTime calcularDataEstimada(DateTime dataBase, double horasRestantes, double regime) {
+    DateTime calcularDataEstimada(
+      DateTime dataBase,
+      double horasRestantes,
+      double regime,
+    ) {
       if (regime <= 0) return dataBase;
       final dias = horasRestantes / regime;
       final minutosTotais = (dias * 24 * 60).round();
@@ -101,7 +107,9 @@ class HtmlRelatorioService {
         subtitulo = 'Sem medições';
       }
 
-      final String pt = res.pontoCritico != null ? ' (${res.pontoCritico})' : '';
+      final String pt = res.pontoCritico != null
+          ? ' (${res.pontoCritico})'
+          : '';
       initialKpis.add({
         'titulo': 'VIDA ÚTIL — ${res.ciclo.componenteNome.toUpperCase()}$pt',
         'valor': valor,
@@ -116,7 +124,11 @@ class HtmlRelatorioService {
     String subGargalo = 'Determina a vida útil do conjunto';
     if (resultadoGargalo != null && menorHorasGargalo != null) {
       final dataBase = resultadoGargalo.ciclo.ultimaMedicao?.data ?? agora;
-      final dataPrev = calcularDataEstimada(dataBase, menorHorasGargalo, regimeHorasDia);
+      final dataPrev = calcularDataEstimada(
+        dataBase,
+        menorHorasGargalo,
+        regimeHorasDia,
+      );
       subGargalo =
           'Ponto limitante: ${resultadoGargalo.pontoCritico ?? "C"}<br><b>Parada estimada: ${dateFormat.format(dataPrev)}</b>';
     }
@@ -128,7 +140,10 @@ class HtmlRelatorioService {
     });
 
     // Helper para gerar o gráfico em linha vetorial (SVG)
-    String gerarSvgGraficoLinha(CalculoCicloResultado res, double margemDescarte) {
+    String gerarSvgGraficoLinha(
+      CalculoCicloResultado res,
+      double margemDescarte,
+    ) {
       final porPonto = res.porPonto;
       double maxEsp = 10.0;
       for (final p in pontosPadrao) {
@@ -148,7 +163,8 @@ class HtmlRelatorioService {
       final double plotH = svgH - padYTop - padYBottom;
 
       double getX(int i) => padX + (i / 3.0) * plotW;
-      double getY(double v) => padYTop + (1.0 - (v / maxEsp).clamp(0.0, 1.0)) * plotH;
+      double getY(double v) =>
+          padYTop + (1.0 - (v / maxEsp).clamp(0.0, 1.0)) * plotH;
 
       final List<String> ptsLimite = [];
       final List<String> ptsNovo = [];
@@ -175,23 +191,25 @@ class HtmlRelatorioService {
 
         circlesNovo.add(
           '<circle cx="${x.toStringAsFixed(1)}" cy="${yNova.toStringAsFixed(1)}" r="2.8" fill="#60a5fa" />'
-          '<text x="${x.toStringAsFixed(1)}" y="${(yNova - 3.5).toStringAsFixed(1)}" font-size="6" font-weight="bold" fill="#2563eb" text-anchor="middle">${eNova.toStringAsFixed(0)}mm</text>'
+          '<text x="${x.toStringAsFixed(1)}" y="${(yNova - 3.5).toStringAsFixed(1)}" font-size="6" font-weight="bold" fill="#2563eb" text-anchor="middle">${eNova.toStringAsFixed(0)}mm</text>',
         );
 
         circlesAtual.add(
           '<circle cx="${x.toStringAsFixed(1)}" cy="${yAtual.toStringAsFixed(1)}" r="3.2" fill="#34d399" />'
-          '<text x="${x.toStringAsFixed(1)}" y="${(yAtual + 8.5).toStringAsFixed(1)}" font-size="6" font-weight="bold" fill="#059669" text-anchor="middle">${eAtual.toStringAsFixed(0)}mm</text>'
+          '<text x="${x.toStringAsFixed(1)}" y="${(yAtual + 8.5).toStringAsFixed(1)}" font-size="6" font-weight="bold" fill="#059669" text-anchor="middle">${eAtual.toStringAsFixed(0)}mm</text>',
         );
 
         labelsX.add(
-          '<text x="${x.toStringAsFixed(1)}" y="${(svgH - 2).toStringAsFixed(1)}" font-size="6.8" font-weight="bold" fill="#64748b" text-anchor="middle">Ponto $p</text>'
+          '<text x="${x.toStringAsFixed(1)}" y="${(svgH - 2).toStringAsFixed(1)}" font-size="6.8" font-weight="bold" fill="#64748b" text-anchor="middle">Ponto $p</text>',
         );
       }
 
       final gridLines = StringBuffer();
       for (int i = 1; i <= 3; i++) {
         final y = padYTop + (i / 4.0) * plotH;
-        gridLines.write('<line x1="$padX" y1="${y.toStringAsFixed(1)}" x2="${(svgW - padX).toStringAsFixed(1)}" y2="${y.toStringAsFixed(1)}" stroke="#e2e8f0" stroke-width="0.6" stroke-dasharray="2,2"/>');
+        gridLines.write(
+          '<line x1="$padX" y1="${y.toStringAsFixed(1)}" x2="${(svgW - padX).toStringAsFixed(1)}" y2="${y.toStringAsFixed(1)}" stroke="#e2e8f0" stroke-width="0.6" stroke-dasharray="2,2"/>',
+        );
       }
 
       return '''
@@ -823,7 +841,7 @@ class HtmlRelatorioService {
     <div class="report-header">
       <div>
         <div class="report-title-main" contenteditable="true">
-          ${equipamento.id} — ${equipamento.nome.toUpperCase()} — ANÁLISE DE DESGASTE
+          ${equipamento.nome.toUpperCase()} — ANÁLISE DE DESGASTE
         </div>
         <div class="report-title-sub" contenteditable="true">
           ${equipamento.tipo == TipoEquipamento.conico ? 'Britador Cônico' : 'Britador de Mandíbula'} · Componentes de Desgaste: $componentesNomes
@@ -860,11 +878,6 @@ class HtmlRelatorioService {
     buffer.write('''
     </div>
 
-    <!-- 3. INFORME / NOTICE BANNER -->
-    <div class="notice-banner" contenteditable="true">
-      <b>Critério Técnico de Descarte:</b> Irregularidades normais de fabricação e da incidência do minério na câmara de britagem levaram à adoção de uma margem de segurança de ${fNum(equipamento.margemDescartePadrao, decimals: 0)}% sobre a espessura original como critério mandatório de substituição para preservar a carcaça.
-    </div>
-
     <!-- 4. CORPO DIVIDIDO EM DUAS PARTES (PARTE DE CIMA: COMPONENTE 1, PARTE DE BAIXO: COMPONENTE 2) -->
 ''');
 
@@ -875,19 +888,25 @@ class HtmlRelatorioService {
       final compNome = res.ciclo.componenteNome;
       final pontoCritico = res.pontoCritico;
       final dataBase = res.ciclo.ultimaMedicao?.data ?? agora;
-      final horimetroUltimaMedicao = res.ciclo.ultimaMedicao?.horimetro ?? res.ciclo.medicaoInicial?.horimetro;
+      final horimetroUltimaMedicao =
+          res.ciclo.ultimaMedicao?.horimetro ??
+          res.ciclo.medicaoInicial?.horimetro;
       final String horimetroStr = horimetroUltimaMedicao != null
           ? 'HORIMETRO ${fNum(horimetroUltimaMedicao, decimals: 0)} H'
           : '';
 
       final double? horasComp = res.horasRestantes;
-      final double diasComp = horasComp != null ? horasComp / regimeHorasDia : 0;
+      final double diasComp = horasComp != null
+          ? horasComp / regimeHorasDia
+          : 0;
       final DateTime dtPrevComp = horasComp != null
           ? calcularDataEstimada(dataBase, horasComp, regimeHorasDia)
           : agora;
 
       // Análise Técnica específica do componente
-      final pResCritico = pontoCritico != null ? res.porPonto[pontoCritico] : null;
+      final pResCritico = pontoCritico != null
+          ? res.porPonto[pontoCritico]
+          : null;
       final double desgasteCritico = pResCritico?.desgasteAcumulado ?? 0;
       final double taxaCritica = pResCritico?.taxaGlobal ?? 0;
       final bool isGargalo = res == resultadoGargalo;
@@ -895,13 +914,14 @@ class HtmlRelatorioService {
       String analiseTextoComp;
       if (horasComp != null && pontoCritico != null) {
         analiseTextoComp =
-            'O desgaste no <b>${compNome}</b> tem como ponto limitante o <b>Ponto $pontoCritico</b> '
+            'O desgaste no <b>$compNome</b> tem como ponto limitante o <b>Ponto $pontoCritico</b> '
             '(desgaste de ${fNum(desgasteCritico)} mm e taxa de ${fTaxa(taxaCritica)} mm/h). '
             'A vida remanescente estimada é de <b>~${fNum(horasComp, decimals: 0)} h</b> (≈ <b>${fNum(diasComp, decimals: 0)} dias</b> a ${fNum(regimeHorasDia, decimals: 0)} h/dia), '
             'com previsão de substituição para <b>${dateFormat.format(dtPrevComp)}</b>. '
             '${isGargalo ? "<b>Atenção:</b> Este componente é o limitante do conjunto e determina a próxima parada técnica do britador." : "Apresenta vida útil superior ao componente gargalo."}';
       } else {
-        analiseTextoComp = 'Aguardando medições subsequentes para consolidação da taxa de desgaste horário do ${compNome}.';
+        analiseTextoComp =
+            'Aguardando medições subsequentes para consolidação da taxa de desgaste horário do $compNome.';
       }
 
       buffer.write('''
@@ -918,7 +938,7 @@ class HtmlRelatorioService {
         <div class="comp-col-left">
           <div class="box-container">
             <div class="box-title" contenteditable="true">
-              <span>RESUMO — ${compNome.toUpperCase()} ${horimetroStr}</span>
+              <span>RESUMO — ${compNome.toUpperCase()} $horimetroStr</span>
             </div>
             <table class="data-table">
               <thead>
@@ -941,12 +961,20 @@ class HtmlRelatorioService {
 
         final novaStr = pRes != null ? '${fNum(pRes.espessuraNova)} mm' : '-';
         final atualStr = pRes != null ? '${fNum(pRes.espessuraAtual)} mm' : '-';
-        final horasStr = pRes?.horasRestantes != null ? '${fNum(pRes!.horasRestantes, decimals: 0)} h' : '-';
-        final diasStr = pRes?.horasRestantes != null ? '${fNum(pRes!.horasRestantes! / regimeHorasDia, decimals: 0)} d' : '-';
+        final horasStr = pRes?.horasRestantes != null
+            ? '${fNum(pRes!.horasRestantes, decimals: 0)} h'
+            : '-';
+        final diasStr = pRes?.horasRestantes != null
+            ? '${fNum(pRes!.horasRestantes! / regimeHorasDia, decimals: 0)} d'
+            : '-';
 
         String dataPrevStr = '-';
         if (pRes?.horasRestantes != null) {
-          final dt = calcularDataEstimada(dataBase, pRes!.horasRestantes!, regimeHorasDia);
+          final dt = calcularDataEstimada(
+            dataBase,
+            pRes!.horasRestantes!,
+            regimeHorasDia,
+          );
           dataPrevStr = dateFormat.format(dt);
         }
 
@@ -1001,7 +1029,9 @@ class HtmlRelatorioService {
           final dias = horasComp / reg;
           final dt = calcularDataEstimada(dataBase, horasComp, reg);
           final isSelectedRegime = reg == regimeHorasDia;
-          final rowStyle = isSelectedRegime ? 'style="background: #eff6ff; font-weight: bold;"' : '';
+          final rowStyle = isSelectedRegime
+              ? 'style="background: #eff6ff; font-weight: bold;"'
+              : '';
 
           buffer.write('''
                 <tr $rowStyle>
@@ -1012,7 +1042,9 @@ class HtmlRelatorioService {
 ''');
         }
       } else {
-        buffer.write('<tr><td colspan="3">Aguardando medições de campo</td></tr>');
+        buffer.write(
+          '<tr><td colspan="3">Aguardando medições de campo</td></tr>',
+        );
       }
 
       buffer.write('''
@@ -1024,9 +1056,11 @@ class HtmlRelatorioService {
           <div class="box-container recommendations-box">
             <div class="box-title" contenteditable="true">RECOMENDAÇÕES OPERACIONAIS</div>
             <ol contenteditable="true">
-              <li>Acompanhar a evolução das espessuras com foco prioritário no Ponto ${pontoCritico ?? 'crítico'} do ${compNome}.</li>
+              <li>Acompanhar a evolução das espessuras com foco prioritário no Ponto ${pontoCritico ?? 'crítico'} do $compNome.</li>
               <li>Alinhar a requisição e a parada com a manutenção preventiva para a data prevista indicada (${horasComp != null ? dateFormat.format(dtPrevComp) : 'a definir'}).</li>
               <li>Inspecionar a estabilidade da carcaça e a câmara de britagem durante as intervenções mecânicas.</li>
+              <li>Verificar possíveis trincas, deformações, desprendimentos e outras anomalias durante as inspeções.
+              <b>Observação:</b> Devemos manter atenção quanto a altura do guarda pó, pois é um fator determinante para a troca do revestimento que por sua vez, a tolerância da altura é de XX mm para o ${equipamento.id}.</li>
             </ol>
           </div>
 
@@ -1054,7 +1088,7 @@ class HtmlRelatorioService {
     <div class="page-2-header">
       <div>
         <div class="page-2-title" contenteditable="true">MEMÓRIA DE CÁLCULO DETALHADA E FÓRMULAS DE DESGASTE</div>
-        <div class="page-2-sub" contenteditable="true">${equipamento.id} — ${equipamento.nome.toUpperCase()} · Detalhamento Ponto a Ponto (A, B, C, D)</div>
+        <div class="page-2-sub" contenteditable="true">${equipamento.nome.toUpperCase()} · Detalhamento Ponto a Ponto (A, B, C, D)</div>
       </div>
       <div class="header-meta-card" contenteditable="true">
         <div>Inspetor: <b>$inspetor</b></div>
@@ -1067,7 +1101,8 @@ class HtmlRelatorioService {
 
     for (final res in resultados) {
       final compNome = res.ciclo.componenteNome;
-      final horimetroComp = res.ciclo.ultimaMedicao?.horimetro ?? res.ciclo.horasAcumuladas;
+      final horimetroComp =
+          res.ciclo.ultimaMedicao?.horimetro ?? res.ciclo.horasAcumuladas;
       final horasAcumuladas = res.ciclo.horasAcumuladas;
       final pontoCritico = res.pontoCritico;
       final dataBase = res.ciclo.ultimaMedicao?.data ?? agora;
@@ -1089,11 +1124,19 @@ class HtmlRelatorioService {
 
         final double eNova = pRes?.espessuraNova ?? 0.0;
         final double eAtual = pRes?.espessuraAtual ?? 0.0;
-        final double desgaste = pRes?.desgasteAcumulado ?? (eNova - eAtual).clamp(0.0, double.infinity);
-        final double taxa = pRes?.taxaGlobal ?? (horasAcumuladas > 0 ? desgaste / horasAcumuladas : 0.0);
-        final double limite = pRes?.limiteDescarte ?? (eNova * (res.ciclo.margemDescarte / 100.0));
+        final double desgaste =
+            pRes?.desgasteAcumulado ??
+            (eNova - eAtual).clamp(0.0, double.infinity);
+        final double taxa =
+            pRes?.taxaGlobal ??
+            (horasAcumuladas > 0 ? desgaste / horasAcumuladas : 0.0);
+        final double limite =
+            pRes?.limiteDescarte ??
+            (eNova * (res.ciclo.margemDescarte / 100.0));
         final double? horasRest = pRes?.horasRestantes;
-        final double? diasRest = horasRest != null ? horasRest / regimeHorasDia : null;
+        final double? diasRest = horasRest != null
+            ? horasRest / regimeHorasDia
+            : null;
 
         String dataPrevStr = 'N/D';
         if (horasRest != null) {
@@ -1113,7 +1156,7 @@ class HtmlRelatorioService {
           <div class="formula-step" contenteditable="true"><b>Horas restantes:</b> (${fNum(eAtual)} − ${fNum(limite)}) ÷ ${fTaxa(taxa)} = <b>${horasRest != null ? fNum(horasRest, decimals: 0) : 'N/D'} horas</b></div>
           <div class="formula-step" contenteditable="true"><b>Dias restantes:</b> ${horasRest != null ? fNum(horasRest, decimals: 0) : '0'} ÷ ${fNum(regimeHorasDia, decimals: 0)} = <b>${diasRest != null ? fNum(diasRest, decimals: 1) : 'N/D'} dias (≈ ${diasRest != null ? fNum(diasRest, decimals: 0) : 'N/D'} dias)</b></div>
           <div class="formula-step data-destaque ${isCritico ? 'critico-text' : ''}" contenteditable="true">
-            📅 <b>Data prevista para a troca:</b> ${dataPrevStr}
+            📅 <b>Data prevista para a troca:</b> $dataPrevStr
           </div>
         </div>
 ''');
@@ -1128,14 +1171,14 @@ class HtmlRelatorioService {
     buffer.write('''
     <!-- 3. LEGENDA DAS FÓRMULAS DE ENGENHARIA -->
     <div class="engineering-legend-box">
-      <div class="engineering-legend-title" contenteditable="true">FÓRMULAS DE ENGENHARIA APLICADAS NO CÁLCULO</div>
+      <div class="engineering-legend-title" contenteditable="true">FÓRMULAS APLICADAS NO CÁLCULO</div>
       <div class="engineering-legend-list">
-        <div contenteditable="true"><b>1. Desgaste Acumulado (mm):</b> &Delta;E = E<sub>nova</sub> − E<sub>atual</sub></div>
-        <div contenteditable="true"><b>2. Taxa de Desgaste (mm/h):</b> T<sub>d</sub> = &Delta;E ÷ H<sub>acumuladas</sub></div>
-        <div contenteditable="true"><b>3. Limite de Descarte (mm):</b> L<sub>d</sub> = E<sub>nova</sub> × (%<sub>margem</sub> ÷ 100)</div>
-        <div contenteditable="true"><b>4. Horas Restantes (h):</b> H<sub>rest</sub> = (E<sub>atual</sub> − L<sub>d</sub>) ÷ T<sub>d</sub></div>
-        <div contenteditable="true"><b>5. Dias Restantes (dias):</b> D<sub>rest</sub> = H<sub>rest</sub> ÷ Regime (h/dia)</div>
-        <div contenteditable="true"><b>6. Data Prevista de Troca:</b> Data Base + D<sub>rest</sub> (dias corridos)</div>
+        <div contenteditable="true"><b>1. Desgaste =</b> Novo - Atual</div>
+        <div contenteditable="true"><b>2. Taxa =</b> Desgaste ÷ Horas</div>
+        <div contenteditable="true"><b>3. Limite =</b> novo × 25%</div>
+        <div contenteditable="true"><b>4. Horas Restantes =</b> (Atual - Limite) ÷ Taxa</div>
+        <div contenteditable="true"><b>5. Dias Restantes =</b> Horas Restantes ÷ 18</div>
+
       </div>
     </div>
 

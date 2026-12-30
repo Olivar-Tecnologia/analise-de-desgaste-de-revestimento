@@ -112,7 +112,7 @@ class Equipamento {
     const Equipamento(
       id: 'BR-02',
       codigo: '02',
-      nome: 'BR-02 - Cônico HP300',
+      nome: 'BR-02 - HP300',
       tipo: TipoEquipamento.conico,
       margemDescartePadrao: 25.0,
       horimetroAtual: 511.0,
@@ -125,7 +125,7 @@ class Equipamento {
     const Equipamento(
       id: 'BR-03',
       codigo: '03',
-      nome: 'BR-03 - Cônico HP200',
+      nome: 'BR-03 - HP200',
       tipo: TipoEquipamento.conico,
       margemDescartePadrao: 25.0,
       horimetroAtual: 340.0,
@@ -138,7 +138,7 @@ class Equipamento {
     const Equipamento(
       id: 'BR-04',
       codigo: '04',
-      nome: 'BR-04 - Cônico HP200',
+      nome: 'BR-04 - HP200',
       tipo: TipoEquipamento.conico,
       margemDescartePadrao: 25.0,
       horimetroAtual: 180.0,

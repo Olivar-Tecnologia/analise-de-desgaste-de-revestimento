@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Controlador global reativo para alternância entre Modo Claro e Modo Escuro.
@@ -23,7 +23,9 @@ class ThemeController extends ChangeNotifier {
   }
 
   Future<void> toggleTheme() async {
-    _themeMode = (_themeMode == ThemeMode.dark) ? ThemeMode.light : ThemeMode.dark;
+    _themeMode = (_themeMode == ThemeMode.dark)
+        ? ThemeMode.light
+        : ThemeMode.dark;
     notifyListeners();
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -217,7 +219,10 @@ class AppThemes {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: c.cardBg,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 12,
+        ),
         labelStyle: TextStyle(color: c.textSecondary, fontSize: 13),
         hintStyle: TextStyle(color: c.textMuted, fontSize: 13),
         border: OutlineInputBorder(
@@ -263,7 +268,10 @@ class AppThemes {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: c.innerBoxBg,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 12,
+        ),
         labelStyle: TextStyle(color: c.textSecondary, fontSize: 13),
         hintStyle: TextStyle(color: c.textMuted, fontSize: 13),
         border: OutlineInputBorder(

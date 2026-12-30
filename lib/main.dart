@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
@@ -126,7 +126,9 @@ class _MainScreenState extends State<MainScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Revestimento ${novoCiclo.componenteNome} (${novoCiclo.cpf}) instalado com sucesso!'),
+            content: Text(
+              'Revestimento ${novoCiclo.componenteNome} (${novoCiclo.cpf}) instalado com sucesso!',
+            ),
             backgroundColor: const Color(0xFF10B981),
           ),
         );
@@ -150,7 +152,9 @@ class _MainScreenState extends State<MainScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Nova medição de ultrassom registrada e vida útil recalculada!'),
+            content: Text(
+              'Nova medição de ultrassom registrada e vida útil recalculada!',
+            ),
             backgroundColor: Color(0xFF2563EB),
           ),
         );
@@ -190,8 +194,8 @@ class _MainScreenState extends State<MainScreen> {
     final horimetroAtual = ciclo.eventosMandibula.isNotEmpty
         ? ciclo.eventosMandibula.last.horimetro
         : (ciclo.horimetroInicialTractian ??
-            ciclo.medicaoInicial?.horimetro ??
-            0.0);
+              ciclo.medicaoInicial?.horimetro ??
+              0.0);
     final invCount = ciclo.eventosMandibula
         .where((e) => e.tipo == TipoEventoMandibula.inversao)
         .length;
@@ -260,7 +264,10 @@ class _MainScreenState extends State<MainScreen> {
         onConfirmar: (registro) async {
           try {
             await StorageService.salvarRegistroTroca(registro);
-            await StorageService.descartarCiclo(ciclo.cpf, registro.dataReferencia);
+            await StorageService.descartarCiclo(
+              ciclo.cpf,
+              registro.dataReferencia,
+            );
             await _carregarDados();
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
@@ -351,7 +358,9 @@ class _MainScreenState extends State<MainScreen> {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Registro do histórico atualizado com sucesso!'),
+                  content: Text(
+                    'Registro do histórico atualizado com sucesso!',
+                  ),
                   backgroundColor: Color(0xFF10B981),
                 ),
               );
@@ -393,15 +402,22 @@ class _MainScreenState extends State<MainScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.of(ctx).cardSecondaryBg,
         title: const Text('Confirmar Exclusão'),
-        content: Text('Deseja excluir permanentemente o registro do revestimento CPF $cpf?'),
+        content: Text(
+          'Deseja excluir permanentemente o registro do revestimento CPF $cpf?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar', style: TextStyle(color: Color(0xFF9CA3AF))),
+            child: const Text(
+              'Cancelar',
+              style: TextStyle(color: Color(0xFF9CA3AF)),
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+            ),
             child: const Text('Excluir', style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -453,11 +469,16 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  void _abrirModalGerarRelatorio(Equipamento equip, List<CicloRevestimento> ciclosAtivos) {
+  void _abrirModalGerarRelatorio(
+    Equipamento equip,
+    List<CicloRevestimento> ciclosAtivos,
+  ) {
     if (ciclosAtivos.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Nenhum revestimento ativo instalado para gerar o relatório.'),
+          content: Text(
+            'Nenhum revestimento ativo instalado para gerar o relatório.',
+          ),
           backgroundColor: Color(0xFFEAB308),
         ),
       );
@@ -483,7 +504,9 @@ class _MainScreenState extends State<MainScreen> {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Relatório interativo aberto no navegador para edição e impressão!'),
+                  content: Text(
+                    'Relatório interativo aberto no navegador para edição e impressão!',
+                  ),
                   backgroundColor: Color(0xFF10B981),
                 ),
               );
@@ -526,14 +549,20 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _abrirModalEditarHorimetro(Equipamento equip) {
-    final ctrl = TextEditingController(text: equip.horimetroAtual.toStringAsFixed(0));
+    final ctrl = TextEditingController(
+      text: equip.horimetroAtual.toStringAsFixed(0),
+    );
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.of(ctx).cardSecondaryBg,
         title: Text(
           'Atualizar Horímetro — ${equip.id}',
-          style: TextStyle(fontSize: 16, color: AppColors.of(ctx).textPrimary, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontSize: 16,
+            color: AppColors.of(ctx).textPrimary,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -546,7 +575,9 @@ class _MainScreenState extends State<MainScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: ctrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(
                 labelText: 'Horímetro Atual (h)',
                 suffixText: 'h',
@@ -557,22 +588,35 @@ class _MainScreenState extends State<MainScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancelar', style: TextStyle(color: Color(0xFF9CA3AF))),
+            child: const Text(
+              'Cancelar',
+              style: TextStyle(color: Color(0xFF9CA3AF)),
+            ),
           ),
           ElevatedButton(
             onPressed: () async {
               final novoH = double.tryParse(ctrl.text.replaceAll(',', '.'));
               if (novoH != null) {
                 final atualizados = _equipamentos.map((e) {
-                  return e.id == equip.id ? e.copyWith(horimetroAtual: novoH) : e;
+                  return e.id == equip.id
+                      ? e.copyWith(horimetroAtual: novoH)
+                      : e;
                 }).toList();
                 await StorageService.salvarEquipamentos(atualizados);
                 await _carregarDados();
                 if (mounted) Navigator.of(ctx).pop();
               }
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
-            child: const Text('Salvar', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF2563EB),
+            ),
+            child: const Text(
+              'Salvar',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -582,26 +626,31 @@ class _MainScreenState extends State<MainScreen> {
   @override
   Widget build(BuildContext context) {
     if (_carregando) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     final colors = AppColors.of(context);
     final equipAtual = _equipamentos.firstWhere(
-          (e) => e.id == _equipamentoFiltroId,
+      (e) => e.id == _equipamentoFiltroId,
       orElse: () => _equipamentos.first,
     );
 
     final ciclosAtivosDoEquip = _ciclos
-        .where((c) => c.equipamentoId == equipAtual.id && c.status == StatusCiclo.ativo)
+        .where(
+          (c) =>
+              c.equipamentoId == equipAtual.id && c.status == StatusCiclo.ativo,
+        )
         .toList();
 
     return Scaffold(
       appBar: AppBar(
         title: Row(
           children: [
-            const Icon(Icons.shield_outlined, color: Color(0xFF60A5FA), size: 24),
+            const Icon(
+              Icons.shield_outlined,
+              color: Color(0xFF60A5FA),
+              size: 24,
+            ),
             const SizedBox(width: 10),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -628,9 +677,17 @@ class _MainScreenState extends State<MainScreen> {
             child: Row(
               children: [
                 _buildTabItem(0, 'Dashboard Geral', Icons.speed_outlined),
-                _buildTabItem(1, 'Revestimentos Ativos', Icons.dashboard_outlined),
+                _buildTabItem(
+                  1,
+                  'Revestimentos Ativos',
+                  Icons.dashboard_outlined,
+                ),
                 _buildTabItem(2, 'Histórico de Trocas', Icons.history),
-                _buildTabItem(3, 'Calculadora Rápida', Icons.calculate_outlined),
+                _buildTabItem(
+                  3,
+                  'Calculadora Rápida',
+                  Icons.calculate_outlined,
+                ),
               ],
             ),
           ),
@@ -648,7 +705,9 @@ class _MainScreenState extends State<MainScreen> {
                       ? const Color(0xFFFBBF24)
                       : const Color(0xFF475569),
                 ),
-                tooltip: themeController.isDarkMode ? 'Modo Claro' : 'Modo Escuro',
+                tooltip: themeController.isDarkMode
+                    ? 'Modo Claro'
+                    : 'Modo Escuro',
                 onPressed: themeController.toggleTheme,
               );
             },
@@ -680,18 +739,18 @@ class _MainScreenState extends State<MainScreen> {
                 },
               )
             : (_tabIndex == 1
-                ? _buildTabAtivos(equipAtual, ciclosAtivosDoEquip)
-                : (_tabIndex == 2
-                    ? HistoricoTrocasView(
-                        equipamentos: _equipamentos,
-                        registros: _historicoTrocas,
-                        ciclos: _ciclos,
-                        onRegistrarTrocaManual: _abrirModalTrocaManual,
-                        onRegistrarTrocaCiclo: _descartarCiclo,
-                        onEditarRegistro: _editarRegistroTroca,
-                        onExcluirRegistro: _excluirRegistroTroca,
-                      )
-                    : const CalculadoraAvulsaView())),
+                  ? _buildTabAtivos(equipAtual, ciclosAtivosDoEquip)
+                  : (_tabIndex == 2
+                        ? HistoricoTrocasView(
+                            equipamentos: _equipamentos,
+                            registros: _historicoTrocas,
+                            ciclos: _ciclos,
+                            onRegistrarTrocaManual: _abrirModalTrocaManual,
+                            onRegistrarTrocaCiclo: _descartarCiclo,
+                            onEditarRegistro: _editarRegistroTroca,
+                            onExcluirRegistro: _excluirRegistroTroca,
+                          )
+                        : const CalculadoraAvulsaView())),
       ),
     );
   }
@@ -729,8 +788,12 @@ class _MainScreenState extends State<MainScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 11,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    color: isSelected ? colors.textPrimary : colors.textSecondary,
+                    fontWeight: isSelected
+                        ? FontWeight.bold
+                        : FontWeight.normal,
+                    color: isSelected
+                        ? colors.textPrimary
+                        : colors.textSecondary,
                   ),
                 ),
               ),
@@ -741,7 +804,10 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  Widget _buildTabAtivos(Equipamento equipAtual, List<CicloRevestimento> ciclosAtivos) {
+  Widget _buildTabAtivos(
+    Equipamento equipAtual,
+    List<CicloRevestimento> ciclosAtivos,
+  ) {
     // Calcular gargalo geral do conjunto (menor horas entre manto e bojo, etc.)
     String? conjuntoLimitante;
     double? menorHorasConjunto;
@@ -749,7 +815,8 @@ class _MainScreenState extends State<MainScreen> {
     for (final c in ciclosAtivos) {
       final res = CalculoService.calcularCiclo(c);
       if (res.horasRestantes != null) {
-        if (menorHorasConjunto == null || res.horasRestantes! < menorHorasConjunto) {
+        if (menorHorasConjunto == null ||
+            res.horasRestantes! < menorHorasConjunto) {
           menorHorasConjunto = res.horasRestantes;
           conjuntoLimitante = '${c.componenteNome} (Ponto ${res.pontoCritico})';
         }
@@ -782,7 +849,8 @@ class _MainScreenState extends State<MainScreen> {
                   side: BorderSide(
                     color: isSel ? colors.primary : colors.border,
                   ),
-                  onSelected: (_) => setState(() => _equipamentoFiltroId = e.id),
+                  onSelected: (_) =>
+                      setState(() => _equipamentoFiltroId = e.id),
                 ),
               );
             }).toList(),
@@ -796,7 +864,8 @@ class _MainScreenState extends State<MainScreen> {
           ciclosAtivos: ciclosAtivos,
           onInstalarNovo: () => _abrirModalNovoCiclo(equipAtual),
           onAtualizarHorimetro: () => _abrirModalEditarHorimetro(equipAtual),
-          onGerarRelatorio: () => _abrirModalGerarRelatorio(equipAtual, ciclosAtivos),
+          onGerarRelatorio: () =>
+              _abrirModalGerarRelatorio(equipAtual, ciclosAtivos),
         ),
 
         // Banner de Gargalo Geral do Britador
@@ -819,15 +888,26 @@ class _MainScreenState extends State<MainScreen> {
                     children: [
                       const Text(
                         'Elemento Limitante do Conjunto Britador',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF93C5FD)),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF93C5FD),
+                        ),
                       ),
                       Text(
                         '$conjuntoLimitante · ${menorHorasConjunto.toStringAsFixed(0)}h restantes',
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
                       ),
                       Text(
                         'Estimativa de ${(menorHorasConjunto / regimeReferenciaPadrao).toStringAsFixed(1)} dias no regime padrão (18h - 2 turnos)',
-                        style: const TextStyle(fontSize: 11, color: Color(0xFF9CA3AF)),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF9CA3AF),
+                        ),
                       ),
                     ],
                   ),
@@ -848,7 +928,11 @@ class _MainScreenState extends State<MainScreen> {
             ),
             child: Column(
               children: [
-                const Icon(Icons.build_circle_outlined, size: 48, color: Color(0xFF64748B)),
+                const Icon(
+                  Icons.build_circle_outlined,
+                  size: 48,
+                  color: Color(0xFF64748B),
+                ),
                 const SizedBox(height: 12),
                 const Text(
                   'Nenhum revestimento ativo montado neste britador.',
@@ -869,13 +953,15 @@ class _MainScreenState extends State<MainScreen> {
           )
         else
           ...ciclosAtivos.map(
-                (c) => CardRevestimento(
+            (c) => CardRevestimento(
               ciclo: c,
               historicoTrocas: _historicoTrocas,
               onNovaMedicao: () => _abrirModalNovaMedicao(c),
               onRemoverMedicao: (mId) => _removerMedicao(c.cpf, mId),
-              onNovoEventoMandibula: (tipo) => _abrirModalEventoMandibula(c, tipo),
-              onRemoverEventoMandibula: (evId) => _removerEventoMandibula(c.cpf, evId),
+              onNovoEventoMandibula: (tipo) =>
+                  _abrirModalEventoMandibula(c, tipo),
+              onRemoverEventoMandibula: (evId) =>
+                  _removerEventoMandibula(c.cpf, evId),
               onDescartar: () => _descartarCiclo(c),
               onExcluir: () => _excluirCiclo(c.cpf),
             ),
@@ -895,7 +981,9 @@ class CalculadoraAvulsaView extends StatefulWidget {
 
 class _CalculadoraAvulsaViewState extends State<CalculadoraAvulsaView> {
   String _modeloSelecionado = 'HP300';
-  final TextEditingController horimetroCtrl = TextEditingController(text: '511');
+  final TextEditingController horimetroCtrl = TextEditingController(
+    text: '511',
+  );
   final TextEditingController margemCtrl = TextEditingController(text: '25');
 
   late final Map<String, TextEditingController> mantoNovoCtrl;
@@ -1068,7 +1156,11 @@ class _CalculadoraAvulsaViewState extends State<CalculadoraAvulsaView> {
           children: [
             const Text(
               'Modelo Base: ',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF9CA3AF)),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF9CA3AF),
+              ),
             ),
             const SizedBox(width: 8),
             ChoiceChip(
@@ -1077,7 +1169,9 @@ class _CalculadoraAvulsaViewState extends State<CalculadoraAvulsaView> {
               selectedColor: const Color(0xFF2563EB),
               backgroundColor: AppColors.of(context).cardSecondaryBg,
               labelStyle: TextStyle(
-                color: _modeloSelecionado == 'HP300' ? Colors.white : const Color(0xFF9CA3AF),
+                color: _modeloSelecionado == 'HP300'
+                    ? Colors.white
+                    : const Color(0xFF9CA3AF),
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
               ),
@@ -1090,7 +1184,9 @@ class _CalculadoraAvulsaViewState extends State<CalculadoraAvulsaView> {
               selectedColor: const Color(0xFF10B981),
               backgroundColor: AppColors.of(context).cardSecondaryBg,
               labelStyle: TextStyle(
-                color: _modeloSelecionado == 'HP200' ? Colors.white : const Color(0xFF9CA3AF),
+                color: _modeloSelecionado == 'HP200'
+                    ? Colors.white
+                    : const Color(0xFF9CA3AF),
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
               ),
@@ -1109,9 +1205,15 @@ class _CalculadoraAvulsaViewState extends State<CalculadoraAvulsaView> {
                 Expanded(
                   child: TextField(
                     controller: horimetroCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                    decoration: const InputDecoration(labelText: 'Horímetro Total (h)'),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                    ],
+                    decoration: const InputDecoration(
+                      labelText: 'Horímetro Total (h)',
+                    ),
                     onChanged: (_) => setState(() {}),
                   ),
                 ),
@@ -1119,9 +1221,15 @@ class _CalculadoraAvulsaViewState extends State<CalculadoraAvulsaView> {
                 Expanded(
                   child: TextField(
                     controller: margemCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                    decoration: const InputDecoration(labelText: 'Margem Descarte (%)'),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                    ],
+                    decoration: const InputDecoration(
+                      labelText: 'Margem Descarte (%)',
+                    ),
                     onChanged: (_) => setState(() {}),
                   ),
                 ),
@@ -1139,42 +1247,59 @@ class _CalculadoraAvulsaViewState extends State<CalculadoraAvulsaView> {
   }
 
   Widget _buildCardSimulacao(
-      String nome,
-      Map<String, TextEditingController> novoCtrl,
-      Map<String, TextEditingController> atualCtrl,
-      CalculoCicloResultado resultado,
-      ) {
+    String nome,
+    Map<String, TextEditingController> novoCtrl,
+    Map<String, TextEditingController> atualCtrl,
+    CalculoCicloResultado resultado,
+  ) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(nome, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            Text(
+              nome,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 10),
-            const Text('Espessura Nova (mm)', style: TextStyle(fontSize: 11, color: Color(0xFF6B7280))),
+            const Text(
+              'Espessura Nova (mm)',
+              style: TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
+            ),
             const SizedBox(height: 6),
             _linhaCampos(novoCtrl),
             const SizedBox(height: 10),
-            const Text('Espessura Atual (mm) — ultrassom', style: TextStyle(fontSize: 11, color: Color(0xFF6B7280))),
+            const Text(
+              'Espessura Atual (mm) — ultrassom',
+              style: TextStyle(fontSize: 11, color: Color(0xFF6B7280)),
+            ),
             const SizedBox(height: 6),
             _linhaCampos(atualCtrl),
             const SizedBox(height: 12),
             for (final p in pontosPadrao) _linhaResultadoPonto(p, resultado),
-            if (resultado.pontoCritico != null && resultado.horasRestantes != null) ...[
+            if (resultado.pontoCritico != null &&
+                resultado.horasRestantes != null) ...[
               const SizedBox(height: 10),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.of(context).dangerBg,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   'Ponto limitante: ${resultado.pontoCritico} — '
-                      '${resultado.horasRestantes!.toStringAsFixed(0)}h '
-                      '(${(resultado.horasRestantes! / regimeReferenciaPadrao).toStringAsFixed(1)} dias a 18h/dia)',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFFFCA5A5)),
+                  '${resultado.horasRestantes!.toStringAsFixed(0)}h '
+                  '(${(resultado.horasRestantes! / regimeReferenciaPadrao).toStringAsFixed(1)} dias a 18h/dia)',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFFFCA5A5),
+                  ),
                 ),
               ),
             ],
@@ -1195,14 +1320,22 @@ class _CalculadoraAvulsaViewState extends State<CalculadoraAvulsaView> {
                 children: [
                   Text(
                     p,
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: corPonto[p]),
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: corPonto[p],
+                    ),
                   ),
                   const SizedBox(height: 2),
                   TextField(
                     controller: ctrls[p],
                     textAlign: TextAlign.center,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                    ],
                     style: const TextStyle(fontSize: 13),
                     onChanged: (_) => setState(() {}),
                   ),
@@ -1217,37 +1350,46 @@ class _CalculadoraAvulsaViewState extends State<CalculadoraAvulsaView> {
   Widget _linhaResultadoPonto(String p, CalculoCicloResultado resultado) {
     final r = resultado.porPonto[p];
     if (r == null) return const SizedBox.shrink();
-    final dias = r.horasRestantes != null ? r.horasRestantes! / regimeReferenciaPadrao : null;
+    final dias = r.horasRestantes != null
+        ? r.horasRestantes! / regimeReferenciaPadrao
+        : null;
 
     return Builder(
       builder: (ctx) => Container(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.of(ctx).border)),
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 18,
-            child: Text(p, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: corPonto[p])),
-          ),
-          Expanded(
-            child: Text(
-              'desgaste ${r.desgasteAcumulado.toStringAsFixed(1)}mm · '
-                  'taxa ${r.taxaGlobal.toStringAsFixed(4)}mm/h · '
-                  'limite ${r.limiteDescarte.toStringAsFixed(1)}mm',
-              style: const TextStyle(fontSize: 11, color: Color(0xFF9CA3AF)),
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: AppColors.of(ctx).border)),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 18,
+              child: Text(
+                p,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: corPonto[p],
+                ),
+              ),
             ),
-          ),
-          Text(
-            r.horasRestantes != null
-                ? '${r.horasRestantes!.toStringAsFixed(0)}h (${dias!.toStringAsFixed(1)}d)'
-                : '—',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-          ),
-        ],
+            Expanded(
+              child: Text(
+                'desgaste ${r.desgasteAcumulado.toStringAsFixed(1)}mm · '
+                'taxa ${r.taxaGlobal.toStringAsFixed(4)}mm/h · '
+                'limite ${r.limiteDescarte.toStringAsFixed(1)}mm',
+                style: const TextStyle(fontSize: 11, color: Color(0xFF9CA3AF)),
+              ),
+            ),
+            Text(
+              r.horasRestantes != null
+                  ? '${r.horasRestantes!.toStringAsFixed(0)}h (${dias!.toStringAsFixed(1)}d)'
+                  : '—',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
       ),
-    ),
     );
   }
 }

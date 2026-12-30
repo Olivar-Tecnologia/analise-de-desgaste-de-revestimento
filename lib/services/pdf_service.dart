@@ -32,7 +32,8 @@ class PdfService {
 
     for (final res in resultados) {
       if (res.horasRestantes != null) {
-        if (menorHorasGargalo == null || res.horasRestantes! < menorHorasGargalo) {
+        if (menorHorasGargalo == null ||
+            res.horasRestantes! < menorHorasGargalo) {
           menorHorasGargalo = res.horasRestantes;
           resultadoGargalo = res;
         }
@@ -40,8 +41,9 @@ class PdfService {
     }
 
     final double horimetroAtual = equipamento.horimetroAtual;
-    final String componentesNomes =
-        equipamento.componentes.map((c) => c.nome).join(' e ');
+    final String componentesNomes = equipamento.componentes
+        .map((c) => c.nome)
+        .join(' e ');
 
     // Formatação de números
     final NumberFormat nfInt = NumberFormat('#,##0', 'pt_BR');
@@ -85,7 +87,8 @@ class PdfService {
                   children: resultados.map((res) {
                     final compNome = res.ciclo.componenteNome;
                     final pontoCritico = res.pontoCritico;
-                    final horimetroComp = res.ciclo.ultimaMedicao?.horimetro ??
+                    final horimetroComp =
+                        res.ciclo.ultimaMedicao?.horimetro ??
                         res.ciclo.medicaoInicial?.horimetro;
                     final horimetroStr = horimetroComp != null
                         ? 'HORIMETRO ${horimetroComp.toStringAsFixed(0)} H'
@@ -98,7 +101,9 @@ class PdfService {
                         color: PdfColors.white,
                         borderRadius: pw.BorderRadius.circular(5),
                         border: pw.Border.all(
-                            color: PdfColors.grey300, width: 0.8),
+                          color: PdfColors.grey300,
+                          width: 0.8,
+                        ),
                       ),
                       child: pw.Column(
                         crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -106,7 +111,9 @@ class PdfService {
                           // Título da Seção do Componente
                           pw.Container(
                             padding: const pw.EdgeInsets.symmetric(
-                                horizontal: 4, vertical: 2),
+                              horizontal: 4,
+                              vertical: 2,
+                            ),
                             margin: const pw.EdgeInsets.only(bottom: 4),
                             decoration: pw.BoxDecoration(
                               border: pw.Border(
@@ -155,10 +162,15 @@ class PdfService {
                                       pw.CrossAxisAlignment.start,
                                   children: [
                                     _buildTabelaResumoComponente(
-                                        res, regimeHorasDia, nfInt),
+                                      res,
+                                      regimeHorasDia,
+                                      nfInt,
+                                    ),
                                     pw.SizedBox(height: 3),
                                     _buildGraficoLinhaPdf(
-                                        res, equipamento.margemDescartePadrao),
+                                      res,
+                                      equipamento.margemDescartePadrao,
+                                    ),
                                   ],
                                 ),
                               ),
@@ -172,10 +184,15 @@ class PdfService {
                                       pw.CrossAxisAlignment.start,
                                   children: [
                                     _buildAnaliseTecnicaComponenteBox(
-                                        res, resultadoGargalo, regimeHorasDia),
+                                      res,
+                                      resultadoGargalo,
+                                      regimeHorasDia,
+                                    ),
                                     pw.SizedBox(height: 3),
                                     _buildProjecoesRegimeComponenteBox(
-                                        res, regimeHorasDia),
+                                      res,
+                                      regimeHorasDia,
+                                    ),
                                     pw.SizedBox(height: 3),
                                     _buildRecomendacoesComponenteBox(res),
                                   ],
@@ -192,7 +209,11 @@ class PdfService {
 
               // 5. RODAPÉ PÁGINA 1
               _buildFooter(
-                  equipamento, componentesNomes, inspetor, paginaStr: 'Página 1 de 2'),
+                equipamento,
+                componentesNomes,
+                inspetor,
+                paginaStr: 'Página 1 de 2',
+              ),
             ],
           );
         },
@@ -277,14 +298,16 @@ class PdfService {
                 pw.Text(
                   'Regime: ${regimeHorasDia.toStringAsFixed(0)} h/dia',
                   style: const pw.TextStyle(
-                      fontSize: 7.5,
-                      color: PdfColors.white,
-                      ),
+                    fontSize: 7.5,
+                    color: PdfColors.white,
+                  ),
                 ),
                 pw.Text(
                   'Inspetor: $inspetor · $dataHoje',
                   style: const pw.TextStyle(
-                      fontSize: 7.5, color: PdfColors.grey300),
+                    fontSize: 7.5,
+                    color: PdfColors.grey300,
+                  ),
                 ),
               ],
             ),
@@ -314,8 +337,9 @@ class PdfService {
     for (final res in resultados) {
       final double? horas = res.horasRestantes;
       final double dias = horas != null ? horas / regimeHorasDia : 0;
-      final String pt =
-          res.pontoCritico != null ? ' (Ponto ${res.pontoCritico})' : '';
+      final String pt = res.pontoCritico != null
+          ? ' (Ponto ${res.pontoCritico})'
+          : '';
       final dataBase = res.ciclo.ultimaMedicao?.data ?? agora;
       DateTime? dtPrev;
       if (horas != null && regimeHorasDia > 0) {
@@ -329,8 +353,9 @@ class PdfService {
           subtitulo: horas != null
               ? '${dias.toStringAsFixed(0)} dias (${regimeHorasDia.toStringAsFixed(0)}h/d)\nPrevisto: ${dateFormat.format(dtPrev!)}'
               : 'Sem medições',
-          destaqueCor:
-              res.pontoCritico != null ? PdfColor.fromHex('#B91C1C') : null,
+          destaqueCor: res.pontoCritico != null
+              ? PdfColor.fromHex('#B91C1C')
+              : null,
         ),
       );
     }
@@ -359,10 +384,14 @@ class PdfService {
     return pw.Row(
       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
       children: cards
-          .map((c) => pw.Expanded(
+          .map(
+            (c) => pw.Expanded(
               child: pw.Container(
-                  margin: const pw.EdgeInsets.symmetric(horizontal: 2),
-                  child: c)))
+                margin: const pw.EdgeInsets.symmetric(horizontal: 2),
+                child: c,
+              ),
+            ),
+          )
           .toList(),
     );
   }
@@ -388,9 +417,10 @@ class PdfService {
             titulo,
             textAlign: pw.TextAlign.center,
             style: pw.TextStyle(
-                fontSize: 6.2,
-                fontWeight: pw.FontWeight.bold,
-                color: PdfColors.grey700),
+              fontSize: 6.2,
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColors.grey700,
+            ),
           ),
           pw.SizedBox(height: 2),
           pw.Text(
@@ -428,12 +458,16 @@ class PdfService {
   }
 
   static pw.Widget _buildTabelaResumoComponente(
-      CalculoCicloResultado res, double regime, NumberFormat nfInt) {
+    CalculoCicloResultado res,
+    double regime,
+    NumberFormat nfInt,
+  ) {
     final pontoCritico = res.pontoCritico;
     final dateFormat = DateFormat('dd/MM/yyyy');
     final agora = DateTime.now();
 
-    final horimetroComp = res.ciclo.ultimaMedicao?.horimetro ??
+    final horimetroComp =
+        res.ciclo.ultimaMedicao?.horimetro ??
         res.ciclo.medicaoInicial?.horimetro;
     final horimetroStr = horimetroComp != null
         ? 'HORIMETRO ${horimetroComp.toStringAsFixed(0)} H'
@@ -453,19 +487,21 @@ class PdfService {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Text(
-                'RESUMO - ${res.ciclo.componenteNome.toUpperCase()} ${horimetroStr}',
+                'RESUMO - ${res.ciclo.componenteNome.toUpperCase()} $horimetroStr',
                 style: pw.TextStyle(
-                    fontSize: 7.5,
-                    fontWeight: pw.FontWeight.bold,
-                    color: PdfColor.fromHex('#1E293B')),
+                  fontSize: 7.5,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColor.fromHex('#1E293B'),
+                ),
               ),
               if (pontoCritico != null)
                 pw.Text(
                   'limitante: Ponto $pontoCritico',
                   style: pw.TextStyle(
-                      fontSize: 6.2,
-                      fontWeight: pw.FontWeight.bold,
-                      color: PdfColor.fromHex('#DC2626')),
+                    fontSize: 6.2,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColor.fromHex('#DC2626'),
+                  ),
                 ),
             ],
           ),
@@ -483,7 +519,9 @@ class PdfService {
             children: [
               // Cabeçalho da Tabela
               pw.TableRow(
-                decoration: pw.BoxDecoration(color: PdfColor.fromHex('#0F172A')),
+                decoration: pw.BoxDecoration(
+                  color: PdfColor.fromHex('#0F172A'),
+                ),
                 children: [
                   _cellHeader('Ponto'),
                   _cellHeader('Nova (mm)'),
@@ -499,10 +537,12 @@ class PdfService {
                 final isCritico = p == pontoCritico;
                 final dataBase = res.ciclo.ultimaMedicao?.data ?? agora;
 
-                final String novaStr =
-                    pRes != null ? pRes.espessuraNova.toStringAsFixed(0) : '-';
-                final String atualStr =
-                    pRes != null ? pRes.espessuraAtual.toStringAsFixed(0) : '-';
+                final String novaStr = pRes != null
+                    ? pRes.espessuraNova.toStringAsFixed(0)
+                    : '-';
+                final String atualStr = pRes != null
+                    ? pRes.espessuraAtual.toStringAsFixed(0)
+                    : '-';
                 final String horasStr = pRes?.horasRestantes != null
                     ? '${nfInt.format(pRes!.horasRestantes!.round())} h'
                     : '-';
@@ -512,9 +552,12 @@ class PdfService {
 
                 String dataPrevStr = '-';
                 if (pRes?.horasRestantes != null) {
-                  final dt = dataBase.add(Duration(
-                      minutes:
-                          ((pRes!.horasRestantes! / regime) * 24 * 60).round()));
+                  final dt = dataBase.add(
+                    Duration(
+                      minutes: ((pRes!.horasRestantes! / regime) * 24 * 60)
+                          .round(),
+                    ),
+                  );
                   dataPrevStr = dateFormat.format(dt);
                 }
 
@@ -525,22 +568,32 @@ class PdfService {
                         : PdfColors.white,
                   ),
                   children: [
-                    _cellData(p,
-                        bold: isCritico,
-                        color: isCritico ? PdfColor.fromHex('#B91C1C') : null),
+                    _cellData(
+                      p,
+                      bold: isCritico,
+                      color: isCritico ? PdfColor.fromHex('#B91C1C') : null,
+                    ),
                     _cellData(novaStr),
-                    _cellData(atualStr,
-                        bold: isCritico,
-                        color: isCritico ? PdfColor.fromHex('#B91C1C') : null),
-                    _cellData(horasStr,
-                        bold: isCritico,
-                        color: isCritico ? PdfColor.fromHex('#B91C1C') : null),
-                    _cellData(diasStr,
-                        bold: isCritico,
-                        color: isCritico ? PdfColor.fromHex('#B91C1C') : null),
-                    _cellData(dataPrevStr,
-                        bold: isCritico,
-                        color: isCritico ? PdfColor.fromHex('#B91C1C') : null),
+                    _cellData(
+                      atualStr,
+                      bold: isCritico,
+                      color: isCritico ? PdfColor.fromHex('#B91C1C') : null,
+                    ),
+                    _cellData(
+                      horasStr,
+                      bold: isCritico,
+                      color: isCritico ? PdfColor.fromHex('#B91C1C') : null,
+                    ),
+                    _cellData(
+                      diasStr,
+                      bold: isCritico,
+                      color: isCritico ? PdfColor.fromHex('#B91C1C') : null,
+                    ),
+                    _cellData(
+                      dataPrevStr,
+                      bold: isCritico,
+                      color: isCritico ? PdfColor.fromHex('#B91C1C') : null,
+                    ),
                   ],
                 );
               }),
@@ -553,7 +606,9 @@ class PdfService {
 
   /// Gráfico em Linha (Perfil de Espessura) idêntico à página dos britadores
   static pw.Widget _buildGraficoLinhaPdf(
-      CalculoCicloResultado res, double margemDescarte) {
+    CalculoCicloResultado res,
+    double margemDescarte,
+  ) {
     final Map<String, CalculoPontoResultado> porPonto = res.porPonto;
     if (porPonto.isEmpty) return pw.SizedBox();
 
@@ -719,14 +774,21 @@ class PdfService {
                 return pw.Column(
                   mainAxisSize: pw.MainAxisSize.min,
                   children: [
-                    pw.Text('Pt $p',
-                        style: pw.TextStyle(
-                            fontSize: 5.8,
-                            fontWeight: pw.FontWeight.bold,
-                            color: PdfColor.fromHex('#475569'))),
-                    pw.Text('$eNova | $eAtual mm',
-                        style: const pw.TextStyle(
-                            fontSize: 5.2, color: PdfColors.grey600)),
+                    pw.Text(
+                      'Pt $p',
+                      style: pw.TextStyle(
+                        fontSize: 5.8,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColor.fromHex('#475569'),
+                      ),
+                    ),
+                    pw.Text(
+                      '$eNova | $eAtual mm',
+                      style: const pw.TextStyle(
+                        fontSize: 5.2,
+                        color: PdfColors.grey600,
+                      ),
+                    ),
                   ],
                 );
               }).toList(),
@@ -738,7 +800,10 @@ class PdfService {
   }
 
   static pw.Widget _buildLegendaLinha(
-      String label, PdfColor cor, bool isDashed) {
+    String label,
+    PdfColor cor,
+    bool isDashed,
+  ) {
     return pw.Row(
       mainAxisSize: pw.MainAxisSize.min,
       children: [
@@ -751,8 +816,10 @@ class PdfService {
           ),
         ),
         pw.SizedBox(width: 2),
-        pw.Text(label,
-            style: const pw.TextStyle(fontSize: 5.5, color: PdfColors.grey700)),
+        pw.Text(
+          label,
+          style: const pw.TextStyle(fontSize: 5.5, color: PdfColors.grey700),
+        ),
       ],
     );
   }
@@ -764,15 +831,19 @@ class PdfService {
         title,
         textAlign: pw.TextAlign.center,
         style: pw.TextStyle(
-            fontSize: 6.2,
-            fontWeight: pw.FontWeight.bold,
-            color: PdfColors.white),
+          fontSize: 6.2,
+          fontWeight: pw.FontWeight.bold,
+          color: PdfColors.white,
+        ),
       ),
     );
   }
 
-  static pw.Widget _cellData(String text,
-      {bool bold = false, PdfColor? color}) {
+  static pw.Widget _cellData(
+    String text, {
+    bool bold = false,
+    PdfColor? color,
+  }) {
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(vertical: 2, horizontal: 2),
       child: pw.Text(
@@ -813,7 +884,8 @@ class PdfService {
           'Vida útil restante estimada em ~${horas.toStringAsFixed(0)} h (~${dias.toStringAsFixed(0)} dias a ${regime.toStringAsFixed(0)} h/d), com troca prevista para ${dateFormat.format(dt)}. '
           '${isGargalo ? "Determina a parada programada do conjunto." : "Vida remanescente superior ao componente gargalo."}';
     } else {
-      texto = 'Aguardando novas medições de campo para consolidação da taxa horária.';
+      texto =
+          'Aguardando novas medições de campo para consolidação da taxa horária.';
     }
 
     return pw.Container(
@@ -829,15 +901,19 @@ class PdfService {
           pw.Text(
             'ANÁLISE TÉCNICA - ${compNome.toUpperCase()}',
             style: pw.TextStyle(
-                fontSize: 7.2,
-                fontWeight: pw.FontWeight.bold,
-                color: PdfColor.fromHex('#1E293B')),
+              fontSize: 7.2,
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColor.fromHex('#1E293B'),
+            ),
           ),
           pw.SizedBox(height: 2),
           pw.Text(
             texto,
             style: const pw.TextStyle(
-                fontSize: 6.2, color: PdfColors.grey800, lineSpacing: 1.2),
+              fontSize: 6.2,
+              color: PdfColors.grey800,
+              lineSpacing: 1.2,
+            ),
           ),
         ],
       ),
@@ -845,7 +921,9 @@ class PdfService {
   }
 
   static pw.Widget _buildProjecoesRegimeComponenteBox(
-      CalculoCicloResultado res, double regimeSelecionado) {
+    CalculoCicloResultado res,
+    double regimeSelecionado,
+  ) {
     const List<double> regimes = regimesOperacionaisPadrao;
     final dateFormat = DateFormat('dd/MM');
     final agora = DateTime.now();
@@ -866,16 +944,19 @@ class PdfService {
           pw.Text(
             'PROJEÇÃO DE PARADA POR REGIME - ${compNome.toUpperCase()}',
             style: pw.TextStyle(
-                fontSize: 7.2,
-                fontWeight: pw.FontWeight.bold,
-                color: PdfColor.fromHex('#1E293B')),
+              fontSize: 7.2,
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColor.fromHex('#1E293B'),
+            ),
           ),
           pw.SizedBox(height: 2.5),
           pw.Table(
             border: pw.TableBorder.all(color: PdfColors.grey200, width: 0.5),
             children: [
               pw.TableRow(
-                decoration: pw.BoxDecoration(color: PdfColor.fromHex('#0F172A')),
+                decoration: pw.BoxDecoration(
+                  color: PdfColor.fromHex('#0F172A'),
+                ),
                 children: [
                   _cellHeader('Regime'),
                   _cellHeader('Dias Restantes'),
@@ -887,15 +968,19 @@ class PdfService {
                 if (horas == null) {
                   return pw.TableRow(
                     children: [
-                      _cellData(labelRegimeOperacional(regime), bold: isSelected),
+                      _cellData(
+                        labelRegimeOperacional(regime),
+                        bold: isSelected,
+                      ),
                       _cellData('-'),
                       _cellData('-'),
                     ],
                   );
                 }
                 final dias = (horas / regime).round();
-                final dt = dataBase.add(Duration(
-                    minutes: ((horas / regime) * 24 * 60).round()));
+                final dt = dataBase.add(
+                  Duration(minutes: ((horas / regime) * 24 * 60).round()),
+                );
                 return pw.TableRow(
                   decoration: isSelected
                       ? pw.BoxDecoration(color: PdfColor.fromHex('#EFF6FF'))
@@ -931,9 +1016,10 @@ class PdfService {
           pw.Text(
             'RECOMENDAÇÕES - ${comp.toUpperCase()}',
             style: pw.TextStyle(
-                fontSize: 7.2,
-                fontWeight: pw.FontWeight.bold,
-                color: PdfColor.fromHex('#065F46')),
+              fontSize: 7.2,
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColor.fromHex('#065F46'),
+            ),
           ),
           pw.SizedBox(height: 2),
           _itemRecomendacao(
@@ -1020,8 +1106,10 @@ class PdfService {
                 ],
               ),
               pw.Container(
-                padding:
-                    const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                padding: const pw.EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 3,
+                ),
                 decoration: pw.BoxDecoration(
                   color: PdfColor.fromHex('#1E293B'),
                   borderRadius: pw.BorderRadius.circular(4),
@@ -1029,9 +1117,10 @@ class PdfService {
                 child: pw.Text(
                   'Página 2 de 2',
                   style: pw.TextStyle(
-                      fontSize: 7.5,
-                      fontWeight: pw.FontWeight.bold,
-                      color: PdfColors.white),
+                    fontSize: 7.5,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.white,
+                  ),
                 ),
               ),
             ],
@@ -1044,7 +1133,8 @@ class PdfService {
           child: pw.ListView(
             children: resultados.map((res) {
               final compNome = res.ciclo.componenteNome;
-              final horimetroComp = res.ciclo.ultimaMedicao?.horimetro ??
+              final horimetroComp =
+                  res.ciclo.ultimaMedicao?.horimetro ??
                   res.ciclo.horasAcumuladas;
               final horasAcumuladas = res.ciclo.horasAcumuladas;
               final margem = res.ciclo.margemDescarte;
@@ -1068,9 +1158,11 @@ class PdfService {
                       margin: const pw.EdgeInsets.only(bottom: 5),
                       decoration: pw.BoxDecoration(
                         border: pw.Border(
-                            bottom: pw.BorderSide(
-                                color: PdfColor.fromHex('#2563EB'),
-                                width: 1.2)),
+                          bottom: pw.BorderSide(
+                            color: PdfColor.fromHex('#2563EB'),
+                            width: 1.2,
+                          ),
+                        ),
                       ),
                       child: pw.Row(
                         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
@@ -1086,7 +1178,9 @@ class PdfService {
                           pw.Text(
                             'Horímetro: ${horimetroComp.toStringAsFixed(0)} h | Horas Acum.: ${horasAcumuladas.toStringAsFixed(0)} h | Margem: ${margem.toStringAsFixed(0)}%',
                             style: const pw.TextStyle(
-                                fontSize: 6.8, color: PdfColors.grey600),
+                              fontSize: 6.8,
+                              color: PdfColors.grey600,
+                            ),
                           ),
                         ],
                       ),
@@ -1185,7 +1279,7 @@ class PdfService {
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               pw.Text(
-                'FÓRMULAS DE ENGENHARIA APLICADAS',
+                'FÓRMULAS APLICADAS',
                 style: pw.TextStyle(
                   fontSize: 7.2,
                   fontWeight: pw.FontWeight.bold,
@@ -1201,11 +1295,14 @@ class PdfService {
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
                         _itemLegendaFormula(
-                            '1. Desgaste (mm): DeltaE = Enova - Eatual'),
+                          '1. Desgaste (mm): DeltaE = Enova - Eatual',
+                        ),
                         _itemLegendaFormula(
-                            '2. Taxa (mm/h): Td = DeltaE / Horas Acumuladas'),
+                          '2. Taxa (mm/h): Td = DeltaE / Horas Acumuladas',
+                        ),
                         _itemLegendaFormula(
-                            '3. Limite (mm): Ld = Enova x (Margem% / 100)'),
+                          '3. Limite (mm): Ld = Enova x (Margem% / 100)',
+                        ),
                       ],
                     ),
                   ),
@@ -1214,11 +1311,14 @@ class PdfService {
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
                         _itemLegendaFormula(
-                            '4. Horas rest.: Hrest = (Eatual - Ld) / Td'),
+                          '4. Horas rest.: Hrest = (Eatual - Ld) / Td',
+                        ),
                         _itemLegendaFormula(
-                            '5. Dias rest.: Drest = Hrest / Regime (h/dia)'),
+                          '5. Dias rest.: Drest = Hrest / Regime (h/dia)',
+                        ),
                         _itemLegendaFormula(
-                            '6. Data Prevista: Data Medição + Drest (dias)'),
+                          '6. Data Prevista: Data Medição + Drest (dias)',
+                        ),
                       ],
                     ),
                   ),
@@ -1230,7 +1330,11 @@ class PdfService {
 
         // 4. Rodapé Página 2
         _buildFooter(
-            equipamento, componentesNomes, inspetor, paginaStr: 'Página 2 de 2'),
+          equipamento,
+          componentesNomes,
+          inspetor,
+          paginaStr: 'Página 2 de 2',
+        ),
       ],
     );
   }
@@ -1245,32 +1349,36 @@ class PdfService {
     required DateFormat dateFormat,
     required NumberFormat nfInt,
     required String Function(double, {int decimals, bool dropZeroDecimal})
-        fmtNum,
+    fmtNum,
     required String Function(double) fmtTaxa,
     required bool isCritico,
   }) {
     final double eNovo = resultadoPonto?.espessuraNova ?? 0.0;
     final double eAtual = resultadoPonto?.espessuraAtual ?? 0.0;
-    final double desgaste = resultadoPonto?.desgasteAcumulado ??
+    final double desgaste =
+        resultadoPonto?.desgasteAcumulado ??
         (eNovo - eAtual).clamp(0.0, double.infinity);
-    final double taxa = resultadoPonto?.taxaGlobal ??
+    final double taxa =
+        resultadoPonto?.taxaGlobal ??
         (deltaHorimetro > 0 ? (desgaste / deltaHorimetro) : 0.0);
-    final double limite = resultadoPonto?.limiteDescarte ??
-        (eNovo * (margem / 100.0));
+    final double limite =
+        resultadoPonto?.limiteDescarte ?? (eNovo * (margem / 100.0));
     final double? horasRest = resultadoPonto?.horasRestantes;
     final double? diasRest = horasRest != null ? horasRest / regime : null;
 
     DateTime? dataPrev;
     if (horasRest != null && regime > 0) {
-      dataPrev =
-          dataBase.add(Duration(minutes: ((diasRest!) * 24 * 60).round()));
+      dataPrev = dataBase.add(
+        Duration(minutes: ((diasRest!) * 24 * 60).round()),
+      );
     }
 
     return pw.Container(
       padding: const pw.EdgeInsets.all(5),
       decoration: pw.BoxDecoration(
-        color:
-            isCritico ? PdfColor.fromHex('#FFF5F5') : PdfColor.fromHex('#F8FAFC'),
+        color: isCritico
+            ? PdfColor.fromHex('#FFF5F5')
+            : PdfColor.fromHex('#F8FAFC'),
         border: pw.Border(
           left: pw.BorderSide(
             color: isCritico
@@ -1301,8 +1409,10 @@ class PdfService {
               ),
               if (isCritico)
                 pw.Container(
-                  padding:
-                      const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 1,
+                  ),
                   decoration: pw.BoxDecoration(
                     color: PdfColor.fromHex('#DC2626'),
                     borderRadius: pw.BorderRadius.circular(2),
@@ -1310,9 +1420,10 @@ class PdfService {
                   child: pw.Text(
                     'PONTO CRÍTICO',
                     style: pw.TextStyle(
-                        fontSize: 5.5,
-                        color: PdfColors.white,
-                        fontWeight: pw.FontWeight.bold),
+                      fontSize: 5.5,
+                      color: PdfColors.white,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
                   ),
                 ),
             ],
@@ -1320,17 +1431,22 @@ class PdfService {
           pw.SizedBox(height: 2),
 
           _linhaFormulaPasso(
-              'Desgaste = ${fmtNum(eNovo)} - ${fmtNum(eAtual)} = ${fmtNum(desgaste)} mm'),
+            'Desgaste = ${fmtNum(eNovo)} - ${fmtNum(eAtual)} = ${fmtNum(desgaste)} mm',
+          ),
           _linhaFormulaPasso(
-              'Taxa = ${fmtNum(desgaste)} / ${deltaHorimetro.toStringAsFixed(0)} = ${fmtTaxa(taxa)} mm/h'),
+            'Taxa = ${fmtNum(desgaste)} / ${deltaHorimetro.toStringAsFixed(0)} = ${fmtTaxa(taxa)} mm/h',
+          ),
           _linhaFormulaPasso(
-              'Limite = ${fmtNum(eNovo)} x ${margem.toStringAsFixed(0)}% = ${fmtNum(limite)} mm'),
+            'Limite = ${fmtNum(eNovo)} x ${margem.toStringAsFixed(0)}% = ${fmtNum(limite)} mm',
+          ),
 
           if (horasRest != null && taxa > 0) ...[
             _linhaFormulaPasso(
-                'Horas restantes: (${fmtNum(eAtual)} - ${fmtNum(limite)}) / ${fmtTaxa(taxa)} = ${nfInt.format(horasRest.round())} horas'),
+              'Horas restantes: (${fmtNum(eAtual)} - ${fmtNum(limite)}) / ${fmtTaxa(taxa)} = ${nfInt.format(horasRest.round())} horas',
+            ),
             _linhaFormulaPasso(
-                'Dias restantes: ${nfInt.format(horasRest.round())} / ${regime.toStringAsFixed(0)} = ${fmtNum(diasRest!, decimals: 1)} dias; ~${diasRest.round()} dias'),
+              'Dias restantes: ${nfInt.format(horasRest.round())} / ${regime.toStringAsFixed(0)} = ${fmtNum(diasRest!, decimals: 1)} dias; ~${diasRest.round()} dias',
+            ),
             pw.SizedBox(height: 1.5),
             pw.Text(
               'Data prevista para troca: ${dateFormat.format(dataPrev!)}',
@@ -1345,7 +1461,10 @@ class PdfService {
           ] else ...[
             pw.Text(
               'Horas e dias restantes: Indeterminado (sem desgaste)',
-              style: const pw.TextStyle(fontSize: 5.8, color: PdfColors.grey600),
+              style: const pw.TextStyle(
+                fontSize: 5.8,
+                color: PdfColors.grey600,
+              ),
             ),
           ],
         ],
@@ -1382,8 +1501,9 @@ class PdfService {
     return pw.Container(
       padding: const pw.EdgeInsets.only(top: 3),
       decoration: const pw.BoxDecoration(
-        border:
-            pw.Border(top: pw.BorderSide(color: PdfColors.grey300, width: 0.8)),
+        border: pw.Border(
+          top: pw.BorderSide(color: PdfColors.grey300, width: 0.8),
+        ),
       ),
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,

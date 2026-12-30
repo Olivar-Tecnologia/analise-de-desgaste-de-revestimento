@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../models/ciclo_revestimento.dart';
 import '../models/equipamento.dart';
 import '../theme/app_theme.dart';
@@ -53,13 +53,21 @@ class CardEquipamento extends StatelessWidget {
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: isConico
-                        ? (colors.isDark ? const Color(0xFF2563EB).withValues(alpha: 0.2) : const Color(0xFFDBEAFE))
-                        : (colors.isDark ? const Color(0xFFEAB308).withValues(alpha: 0.2) : const Color(0xFFFEF3C7)),
+                        ? (colors.isDark
+                              ? const Color(0xFF2563EB).withValues(alpha: 0.2)
+                              : const Color(0xFFDBEAFE))
+                        : (colors.isDark
+                              ? const Color(0xFFEAB308).withValues(alpha: 0.2)
+                              : const Color(0xFFFEF3C7)),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(
                     isConico ? Icons.rotate_right : Icons.view_sidebar,
-                    color: isConico ? (colors.isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8)) : const Color(0xFFD97706),
+                    color: isConico
+                        ? (colors.isDark
+                              ? const Color(0xFF60A5FA)
+                              : const Color(0xFF1D4ED8))
+                        : const Color(0xFFD97706),
                     size: 22,
                   ),
                 ),
@@ -79,9 +87,12 @@ class CardEquipamento extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         'Código: ${equipamento.codigo} · '
-                            '${equipamento.tipo == TipoEquipamento.conico ? 'Britador Cônico' : 'Britador de Mandíbula'} · '
-                            'Margem padrão: ${equipamento.margemDescartePadrao.toStringAsFixed(0)}%',
-                        style: TextStyle(fontSize: 11, color: colors.textSecondary),
+                        '${equipamento.tipo == TipoEquipamento.conico ? 'Britador Cônico' : 'Britador de Mandíbula'} · '
+                        'Margem padrão: ${equipamento.margemDescartePadrao.toStringAsFixed(0)}%',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: colors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -96,13 +107,23 @@ class CardEquipamento extends StatelessWidget {
                 if (onGerarRelatorio != null)
                   OutlinedButton.icon(
                     onPressed: onGerarRelatorio,
-                    icon: Icon(Icons.description, size: 16, color: colors.primaryLight),
+                    icon: Icon(
+                      Icons.description,
+                      size: 16,
+                      color: colors.primaryLight,
+                    ),
                     label: const Text('Gerar Relatório (PDF / HTML)'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: colors.primary,
                       side: BorderSide(color: colors.primary),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ElevatedButton.icon(
@@ -112,8 +133,14 @@ class CardEquipamento extends StatelessWidget {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.primary,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
@@ -126,13 +153,21 @@ class CardEquipamento extends StatelessWidget {
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: isConico
-                        ? (colors.isDark ? const Color(0xFF2563EB).withValues(alpha: 0.2) : const Color(0xFFDBEAFE))
-                        : (colors.isDark ? const Color(0xFFEAB308).withValues(alpha: 0.2) : const Color(0xFFFEF3C7)),
+                        ? (colors.isDark
+                              ? const Color(0xFF2563EB).withValues(alpha: 0.2)
+                              : const Color(0xFFDBEAFE))
+                        : (colors.isDark
+                              ? const Color(0xFFEAB308).withValues(alpha: 0.2)
+                              : const Color(0xFFFEF3C7)),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(
                     isConico ? Icons.rotate_right : Icons.view_sidebar,
-                    color: isConico ? (colors.isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8)) : const Color(0xFFD97706),
+                    color: isConico
+                        ? (colors.isDark
+                              ? const Color(0xFF60A5FA)
+                              : const Color(0xFF1D4ED8))
+                        : const Color(0xFFD97706),
                     size: 22,
                   ),
                 ),
@@ -152,9 +187,12 @@ class CardEquipamento extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         'Código: ${equipamento.codigo} · '
-                            '${equipamento.tipo == TipoEquipamento.conico ? 'Britador Cônico' : 'Britador de Mandíbula'} · '
-                            'Margem padrão: ${equipamento.margemDescartePadrao.toStringAsFixed(0)}%',
-                        style: TextStyle(fontSize: 11, color: colors.textSecondary),
+                        '${equipamento.tipo == TipoEquipamento.conico ? 'Britador Cônico' : 'Britador de Mandíbula'} · '
+                        'Margem padrão: ${equipamento.margemDescartePadrao.toStringAsFixed(0)}%',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: colors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -162,13 +200,23 @@ class CardEquipamento extends StatelessWidget {
                 if (onGerarRelatorio != null) ...[
                   OutlinedButton.icon(
                     onPressed: onGerarRelatorio,
-                    icon: Icon(Icons.description, size: 16, color: colors.primaryLight),
+                    icon: Icon(
+                      Icons.description,
+                      size: 16,
+                      color: colors.primaryLight,
+                    ),
                     label: const Text('Gerar Relatório (PDF / HTML)'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: colors.primary,
                       side: BorderSide(color: colors.primary),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -180,8 +228,14 @@ class CardEquipamento extends StatelessWidget {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.primary,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
@@ -210,13 +264,22 @@ class CardEquipamento extends StatelessWidget {
                 Wrap(
                   spacing: 6,
                   children: equipamento.componentes.map((c) {
-                    final ativo = ciclosAtivos.any((ciclo) => ciclo.componenteCodigo == c.codigo);
+                    final ativo = ciclosAtivos.any(
+                      (ciclo) => ciclo.componenteCodigo == c.codigo,
+                    );
                     return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: ativo
-                            ? (colors.isDark ? const Color(0xFF065F46) : const Color(0xFFD1FAE5))
-                            : (colors.isDark ? const Color(0xFF374151) : const Color(0xFFE2E8F0)),
+                            ? (colors.isDark
+                                  ? const Color(0xFF065F46)
+                                  : const Color(0xFFD1FAE5))
+                            : (colors.isDark
+                                  ? const Color(0xFF374151)
+                                  : const Color(0xFFE2E8F0)),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -225,8 +288,12 @@ class CardEquipamento extends StatelessWidget {
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                           color: ativo
-                              ? (colors.isDark ? const Color(0xFF6EE7B7) : const Color(0xFF047857))
-                              : (colors.isDark ? const Color(0xFF9CA3AF) : const Color(0xFF64748B)),
+                              ? (colors.isDark
+                                    ? const Color(0xFF6EE7B7)
+                                    : const Color(0xFF047857))
+                              : (colors.isDark
+                                    ? const Color(0xFF9CA3AF)
+                                    : const Color(0xFF64748B)),
                         ),
                       ),
                     );
