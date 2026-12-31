@@ -55,8 +55,6 @@ firestore-debug.log*
 *.xlsx
 deploy.bat
 deploy.ps1
-/firebase.json
-.firebaserc
 
 # OS & Editor files
 .vscode/
