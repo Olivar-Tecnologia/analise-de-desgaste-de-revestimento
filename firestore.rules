@@ -1,0 +1,324 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: equipamentos
+    // Document ID: equipId (e.g. 'BR-01', 'BR-02', 'BR-03', 'BR-04')
+    // Fields:
+    //   - id: string (required, immutable, 1..50 chars, must match equipId)
+    //   - codigo: string (required, 1..20 chars)
+    //   - nome: string (required, 1..120 chars)
+    //   - tipo: string (required, 'conico' | 'mandibula')
+    //   - componentes: list (required, max 20 items)
+    //   - margemDescartePadrao: number (required, 0..100)
+    //   - horimetroAtual: number (required, >= 0)
+    //   - medidasNovasPadrao: map (required, max 20 entries)
+    //   - guardaPo: string (required, 1..50 chars)
+    //
+    // Collection: ciclos
+    // Document ID: cpf (e.g. '02021026')
+    // Fields:
+    //   - cpf: string (required, immutable, 1..50 chars, must match cpf doc ID)
+    //   - equipamentoId: string (required, 1..50 chars)
+    //   - componenteCodigo: string (required, 1..20 chars)
+    //   - componenteNome: string (required, 1..100 chars)
+    //   - dataInstalacao: string (required, ISO 8601, 1..40 chars)
+    //   - dataDescarte: string | null (optional, ISO 8601, <= 40 chars)
+    //   - status: string (required, 'ativo' | 'descartado')
+    //   - margemDescarte: number (required, 0..100)
+    //   - medicoes: list (required, max 200 items)
+    //   - observacoes: string | null (optional, <= 2000 chars)
+    //   - perfil: string | null (optional, <= 100 chars)
+    //   - fabricante: string | null (optional, <= 100 chars)
+    //   - numeroDoc: string | null (optional, <= 100 chars)
+    //   - horimetroInicialProd: number | null (optional, >= 0)
+    //   - horimetroInicialTractian: number | null (optional, >= 0)
+    //   - eventosMandibula: list (optional, max 100 items)
+    //
+    // Collection: historico_trocas
+    // Document ID: registroId
+    // Fields:
+    //   - id: string (required, immutable, 1..100 chars, must match registroId)
+    //   - equipamentoId: string (required, 1..50 chars)
+    //   - componenteNome: string (required, 1..100 chars)
+    //   - numeroDoc: string (optional, <= 100 chars)
+    //   - dataEntrada: string (required, ISO 8601, 1..40 chars)
+    //   - dataSaida: string | null (optional, ISO 8601, <= 40 chars)
+    //   - horimetroInicialProd: number | null (optional, >= 0)
+    //   - horimetroFinalProd: number | null (optional, >= 0)
+    //   - horasTrabalhadasProd: number | null (optional, >= 0)
+    //   - horimetroInicialTractian: number | null (optional, >= 0)
+    //   - horimetroFinalTractian: number | null (optional, >= 0)
+    //   - horasTrabalhadasTractian: number | null (optional, >= 0)
+    //   - diasEmOperacao: number (optional, >= 0)
+    //   - tonRomProcessada: number | null (optional, >= 0)
+    //   - tonPorHora: number | null (optional, >= 0)
+    //   - perfil: string (optional, <= 100 chars)
+    //   - fabricante: string (optional, <= 100 chars)
+    //   - motivoTroca: string (optional, <= 100 chars)
+    //   - status: string (required, 1..50 chars)
+    //   - observacoes: string (optional, <= 2000 chars)
+    //   - cpfCiclo: string | null (optional, <= 50 chars)
+    //
+    // Collection: usuarios
+    // Document ID: uid (Firebase Auth UID)
+    // Fields (managed via Firebase Console; client may only clear trocaSenhaObrigatoria):
+    //   - ativo: bool
+    //   - role: string ('editor' | 'admin')
+    //   - nome: string
+    //   - email: string
+    //   - trocaSenhaObrigatoria: bool (optional)
+    //
+    // Collection: auditoria
+    // Document ID: logId (auto-generated)
+    // Fields (append-only immutable audit trail):
+    //   - timestamp: timestamp (required, server timestamp)
+    //   - dataIso: string (optional, <= 40 chars)
+    //   - usuarioUid: string (required, must match request.auth.uid)
+    //   - usuarioEmail: string (required, <= 320 chars)
+    //   - usuarioNome: string (optional, <= 120 chars)
+    //   - acao: string (required, 1..100 chars)
+    //   - colecao: string (required, 1..100 chars)
+    //   - documentoId: string (required, 1..120 chars)
+    //   - resumo: string (required, 1..1000 chars)
+    //   - antes: map (optional)
+    //   - depois: map (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAuthorizedEditor() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.ativo == true &&
+        get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.role in ['editor', 'admin'];
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalString(field, maxLen) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalNonNegativeNumber(field) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        (request.resource.data[field] is number &&
+         request.resource.data[field] >= 0);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidEquipamento(equipId) {
+      let data = request.resource.data;
+      return hasRequiredFields([
+          'id', 'codigo', 'nome', 'tipo', 'componentes',
+          'margemDescartePadrao', 'horimetroAtual', 'medidasNovasPadrao', 'guardaPo'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id', 'codigo', 'nome', 'tipo', 'componentes',
+          'margemDescartePadrao', 'horimetroAtual', 'medidasNovasPadrao', 'guardaPo'
+        ]) &&
+        validStringLength('id', 1, 50) &&
+        data.id == equipId &&
+        validStringLength('codigo', 1, 20) &&
+        validStringLength('nome', 1, 120) &&
+        data.tipo in ['conico', 'mandibula'] &&
+        data.componentes is list &&
+        data.componentes.size() <= 20 &&
+        data.margemDescartePadrao is number &&
+        data.margemDescartePadrao >= 0 &&
+        data.margemDescartePadrao <= 100 &&
+        data.horimetroAtual is number &&
+        data.horimetroAtual >= 0 &&
+        data.medidasNovasPadrao is map &&
+        data.medidasNovasPadrao.size() <= 20 &&
+        validStringLength('guardaPo', 1, 50);
+    }
+
+    function isValidCiclo(cpf) {
+      let data = request.resource.data;
+      return hasRequiredFields([
+          'cpf', 'equipamentoId', 'componenteCodigo', 'componenteNome',
+          'dataInstalacao', 'status', 'margemDescarte', 'medicoes'
+        ]) &&
+        hasOnlyAllowedFields([
+          'cpf', 'equipamentoId', 'componenteCodigo', 'componenteNome',
+          'dataInstalacao', 'dataDescarte', 'status', 'margemDescarte',
+          'medicoes', 'observacoes', 'perfil', 'fabricante', 'numeroDoc',
+          'horimetroInicialProd', 'horimetroInicialTractian', 'eventosMandibula'
+        ]) &&
+        validStringLength('cpf', 1, 50) &&
+        data.cpf == cpf &&
+        validStringLength('equipamentoId', 1, 50) &&
+        validStringLength('componenteCodigo', 1, 20) &&
+        validStringLength('componenteNome', 1, 100) &&
+        validStringLength('dataInstalacao', 1, 40) &&
+        isValidOptionalString('dataDescarte', 40) &&
+        data.status in ['ativo', 'descartado'] &&
+        data.margemDescarte is number &&
+        data.margemDescarte >= 0 &&
+        data.margemDescarte <= 100 &&
+        data.medicoes is list &&
+        data.medicoes.size() <= 200 &&
+        isValidOptionalString('observacoes', 2000) &&
+        isValidOptionalString('perfil', 100) &&
+        isValidOptionalString('fabricante', 100) &&
+        isValidOptionalString('numeroDoc', 100) &&
+        isValidOptionalNonNegativeNumber('horimetroInicialProd') &&
+        isValidOptionalNonNegativeNumber('horimetroInicialTractian') &&
+        (!('eventosMandibula' in data) ||
+          (data.eventosMandibula is list && data.eventosMandibula.size() <= 100));
+    }
+
+    function isValidRegistroTroca(registroId) {
+      let data = request.resource.data;
+      return hasRequiredFields([
+          'id', 'equipamentoId', 'componenteNome', 'dataEntrada', 'status'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id', 'equipamentoId', 'componenteNome', 'numeroDoc',
+          'dataEntrada', 'dataSaida',
+          'horimetroInicialProd', 'horimetroFinalProd', 'horasTrabalhadasProd',
+          'horimetroInicialTractian', 'horimetroFinalTractian', 'horasTrabalhadasTractian',
+          'diasEmOperacao', 'tonRomProcessada', 'tonPorHora',
+          'perfil', 'fabricante', 'motivoTroca', 'status', 'observacoes', 'cpfCiclo'
+        ]) &&
+        validStringLength('id', 1, 100) &&
+        data.id == registroId &&
+        validStringLength('equipamentoId', 1, 50) &&
+        validStringLength('componenteNome', 1, 100) &&
+        isValidOptionalString('numeroDoc', 100) &&
+        validStringLength('dataEntrada', 1, 40) &&
+        isValidOptionalString('dataSaida', 40) &&
+        isValidOptionalNonNegativeNumber('horimetroInicialProd') &&
+        isValidOptionalNonNegativeNumber('horimetroFinalProd') &&
+        isValidOptionalNonNegativeNumber('horasTrabalhadasProd') &&
+        isValidOptionalNonNegativeNumber('horimetroInicialTractian') &&
+        isValidOptionalNonNegativeNumber('horimetroFinalTractian') &&
+        isValidOptionalNonNegativeNumber('horasTrabalhadasTractian') &&
+        isValidOptionalNonNegativeNumber('diasEmOperacao') &&
+        isValidOptionalNonNegativeNumber('tonRomProcessada') &&
+        isValidOptionalNonNegativeNumber('tonPorHora') &&
+        isValidOptionalString('perfil', 100) &&
+        isValidOptionalString('fabricante', 100) &&
+        isValidOptionalString('motivoTroca', 100) &&
+        validStringLength('status', 1, 50) &&
+        isValidOptionalString('observacoes', 2000) &&
+        isValidOptionalString('cpfCiclo', 50);
+    }
+
+    function isValidAuditoriaLog() {
+      let data = request.resource.data;
+      return hasRequiredFields([
+          'acao', 'colecao', 'documentoId', 'resumo',
+          'usuarioUid', 'usuarioEmail', 'timestamp'
+        ]) &&
+        hasOnlyAllowedFields([
+          'acao', 'colecao', 'documentoId', 'resumo',
+          'usuarioUid', 'usuarioEmail', 'usuarioNome',
+          'timestamp', 'dataIso', 'antes', 'depois'
+        ]) &&
+        data.usuarioUid == request.auth.uid &&
+        data.timestamp is timestamp &&
+        data.timestamp == request.time &&
+        validStringLength('acao', 1, 100) &&
+        validStringLength('colecao', 1, 100) &&
+        validStringLength('documentoId', 1, 120) &&
+        validStringLength('resumo', 1, 1000) &&
+        data.usuarioEmail is string &&
+        data.usuarioEmail.size() <= 320 &&
+        isValidOptionalString('usuarioNome', 120) &&
+        isValidOptionalString('dataIso', 40) &&
+        (!('antes' in data) || data.antes is map) &&
+        (!('depois' in data) || data.depois is map);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Public read (Viewer Mode without login); writes restricted to authorized editors
+    match /equipamentos/{equipId} {
+      allow read: if true;
+      allow create: if isAuthorizedEditor() && isValidEquipamento(equipId);
+      allow update: if isAuthorizedEditor() && isValidEquipamento(equipId) && areImmutableFieldsUnchanged(['id']);
+      allow delete: if isAuthorizedEditor();
+    }
+
+    // Public read (Viewer Mode without login); writes restricted to authorized editors
+    match /ciclos/{cpf} {
+      allow read: if true;
+      allow create: if isAuthorizedEditor() && isValidCiclo(cpf);
+      allow update: if isAuthorizedEditor() && isValidCiclo(cpf) && areImmutableFieldsUnchanged(['cpf']);
+      allow delete: if isAuthorizedEditor();
+    }
+
+    // Public read (Viewer Mode without login); writes restricted to authorized editors
+    match /historico_trocas/{registroId} {
+      allow read: if true;
+      allow create: if isAuthorizedEditor() && isValidRegistroTroca(registroId);
+      allow update: if isAuthorizedEditor() && isValidRegistroTroca(registroId) && areImmutableFieldsUnchanged(['id']);
+      allow delete: if isAuthorizedEditor();
+    }
+
+    // User profile: own-document read; active user may only clear trocaSenhaObrigatoria
+    match /usuarios/{uid} {
+      allow read: if isOwner(uid);
+      allow create, delete: if false;
+      allow update: if isOwner(uid) &&
+        resource.data.ativo == true &&
+        resource.data.trocaSenhaObrigatoria == true &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['trocaSenhaObrigatoria']) &&
+        request.resource.data.trocaSenhaObrigatoria == false;
+    }
+
+    // Immutable audit trail: readable and appendable only by authorized editors
+    match /auditoria/{logId} {
+      allow read: if isAuthorizedEditor();
+      allow create: if isAuthorizedEditor() && isValidAuditoriaLog();
+      allow update, delete: if false;
+    }
+
+    // Default deny for all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

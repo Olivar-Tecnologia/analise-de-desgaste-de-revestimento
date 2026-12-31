@@ -16,6 +16,7 @@ class HistoricoTrocasView extends StatefulWidget {
   final Function(CicloRevestimento ciclo)? onRegistrarTrocaCiclo;
   final Function(RegistroTroca registro)? onEditarRegistro;
   final Function(String id) onExcluirRegistro;
+  final bool podeEditar;
 
   const HistoricoTrocasView({
     super.key,
@@ -26,6 +27,7 @@ class HistoricoTrocasView extends StatefulWidget {
     this.onRegistrarTrocaCiclo,
     this.onEditarRegistro,
     required this.onExcluirRegistro,
+    this.podeEditar = false,
   });
 
   @override
@@ -181,17 +183,18 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
                 ),
               ],
             ),
-            ElevatedButton.icon(
-              onPressed: widget.onRegistrarTrocaManual,
-              icon: const Icon(Icons.add, size: 17),
-              label: const Text('Registrar Troca Manual'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: colors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            if (widget.podeEditar)
+              ElevatedButton.icon(
+                onPressed: widget.onRegistrarTrocaManual,
+                icon: const Icon(Icons.add, size: 17),
+                label: const Text('Registrar Troca Manual'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: colors.primary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                ),
               ),
-            ),
           ],
         ),
         const SizedBox(height: 14),
@@ -1134,13 +1137,14 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (widget.onEditarRegistro != null)
+                            if (widget.podeEditar && widget.onEditarRegistro != null)
                               IconButton(
                                 icon: Icon(Icons.edit_outlined, size: 17, color: colors.textSecondary),
                                 tooltip: 'Editar registro',
                                 onPressed: () => widget.onEditarRegistro!(r),
                               ),
-                            if (r.isEmUso &&
+                            if (widget.podeEditar &&
+                                r.isEmUso &&
                                 cicloVinculado != null &&
                                 widget.onRegistrarTrocaCiclo != null)
                               IconButton(
@@ -1154,7 +1158,7 @@ class _HistoricoTrocasViewState extends State<HistoricoTrocasView> {
                                 tooltip: 'Ver medições de ultrassom (CPF ${cicloVinculado.cpf})',
                                 onPressed: () => _abrirDetalhesUltrassom(cicloVinculado),
                               ),
-                            if (registroPersistido)
+                            if (widget.podeEditar && registroPersistido)
                               IconButton(
                                 icon: Icon(Icons.delete_outline, size: 17, color: colors.danger),
                                 tooltip: 'Excluir registro do histórico',

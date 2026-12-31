@@ -28,6 +28,7 @@ class Equipamento {
   final String codigo; // '01', '02', '03', '04'
   final String nome; // 'BR-02 — Cônico HP300'
   final TipoEquipamento tipo;
+  final String guardaPo;
   final List<ComponenteInfo> componentes;
   final double margemDescartePadrao; // ex: 25.0 (%)
   final double horimetroAtual;
@@ -38,6 +39,7 @@ class Equipamento {
     required this.codigo,
     required this.nome,
     required this.tipo,
+    required this.guardaPo,
     required this.componentes,
     this.margemDescartePadrao = 25.0,
     this.horimetroAtual = 0.0,
@@ -49,6 +51,7 @@ class Equipamento {
     String? codigo,
     String? nome,
     TipoEquipamento? tipo,
+    String? guardaPo,
     List<ComponenteInfo>? componentes,
     double? margemDescartePadrao,
     double? horimetroAtual,
@@ -59,6 +62,7 @@ class Equipamento {
       codigo: codigo ?? this.codigo,
       nome: nome ?? this.nome,
       tipo: tipo ?? this.tipo,
+      guardaPo: guardaPo ?? this.guardaPo,
       componentes: componentes ?? this.componentes,
       margemDescartePadrao: margemDescartePadrao ?? this.margemDescartePadrao,
       horimetroAtual: horimetroAtual ?? this.horimetroAtual,
@@ -75,6 +79,7 @@ class Equipamento {
     'margemDescartePadrao': margemDescartePadrao,
     'horimetroAtual': horimetroAtual,
     'medidasNovasPadrao': medidasNovasPadrao,
+    'guardaPo': guardaPo,
   };
 
   factory Equipamento.fromJson(Map<String, dynamic> json) => Equipamento(
@@ -82,6 +87,7 @@ class Equipamento {
     codigo: json['codigo'] as String,
     nome: json['nome'] as String,
     tipo: TipoEquipamento.values.byName(json['tipo'] as String),
+    guardaPo: json['guardaPo'] as String,
     componentes: (json['componentes'] as List<dynamic>?)
             ?.map((c) => ComponenteInfo.fromJson(Map<String, dynamic>.from(c as Map)))
             .toList() ??
@@ -101,6 +107,7 @@ class Equipamento {
       codigo: '01',
       nome: 'BR-01 - Britador de Mandíbula',
       tipo: TipoEquipamento.mandibula,
+      guardaPo: 'Xmm',
       margemDescartePadrao: 25.0,
       horimetroAtual: 1420.0,
       medidasNovasPadrao: {'A': 90.0, 'B': 95.0, 'C': 100.0, 'D': 95.0},
@@ -114,6 +121,7 @@ class Equipamento {
       codigo: '02',
       nome: 'BR-02 - HP300',
       tipo: TipoEquipamento.conico,
+      guardaPo: '60 mm',  
       margemDescartePadrao: 25.0,
       horimetroAtual: 511.0,
       medidasNovasPadrao: {'A': 31.0, 'B': 53.0, 'C': 86.0, 'D': 43.0},
@@ -127,6 +135,7 @@ class Equipamento {
       codigo: '03',
       nome: 'BR-03 - HP200',
       tipo: TipoEquipamento.conico,
+      guardaPo: '50 mm',
       margemDescartePadrao: 25.0,
       horimetroAtual: 340.0,
       medidasNovasPadrao: {'A': 33.0, 'B': 55.0, 'C': 60.0, 'D': 78.0},
@@ -140,6 +149,7 @@ class Equipamento {
       codigo: '04',
       nome: 'BR-04 - HP200',
       tipo: TipoEquipamento.conico,
+      guardaPo: '50 mm',
       margemDescartePadrao: 25.0,
       horimetroAtual: 180.0,
       medidasNovasPadrao: {'A': 33.0, 'B': 55.0, 'C': 60.0, 'D': 78.0},

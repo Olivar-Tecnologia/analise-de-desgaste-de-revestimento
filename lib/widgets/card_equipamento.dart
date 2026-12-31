@@ -9,6 +9,7 @@ class CardEquipamento extends StatelessWidget {
   final VoidCallback onInstalarNovo;
   final VoidCallback onAtualizarHorimetro;
   final VoidCallback? onGerarRelatorio;
+  final bool podeEditar;
 
   const CardEquipamento({
     super.key,
@@ -17,6 +18,7 @@ class CardEquipamento extends StatelessWidget {
     required this.onInstalarNovo,
     required this.onAtualizarHorimetro,
     this.onGerarRelatorio,
+    this.podeEditar = false,
   });
 
   @override
@@ -126,23 +128,24 @@ class CardEquipamento extends StatelessWidget {
                       ),
                     ),
                   ),
-                ElevatedButton.icon(
-                  onPressed: onInstalarNovo,
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Instalar Revestimento'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: colors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    textStyle: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
+                if (podeEditar)
+                  ElevatedButton.icon(
+                    onPressed: onInstalarNovo,
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text('Instalar Revestimento'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ] else ...[
@@ -221,23 +224,24 @@ class CardEquipamento extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                 ],
-                ElevatedButton.icon(
-                  onPressed: onInstalarNovo,
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Instalar Revestimento'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: colors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    textStyle: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
+                if (podeEditar)
+                  ElevatedButton.icon(
+                    onPressed: onInstalarNovo,
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text('Instalar Revestimento'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ],

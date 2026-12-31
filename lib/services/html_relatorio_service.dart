@@ -243,7 +243,7 @@ class HtmlRelatorioService {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Relatório Técnico de Desgaste - ${equipamento.id} (${equipamento.nome})</title>
+  <title>Relatório Técnico de Desgaste - ${equipamento.id}</title>
   <style>
     /* Definição de Página A4 idêntica ao PDF (22pt = 7.76mm) */
     @page {
@@ -260,59 +260,120 @@ class HtmlRelatorioService {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background-color: #0b0d11;
       color: #1f2937;
-      padding: 16px 0;
+      padding: 0 0 24px 0;
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Barra Superior de Ações (Oculta na Impressão) */
+    /* Navbar Compacta no Topo (Oculta na Impressão) */
     .top-actions-bar {
       position: sticky;
       top: 0;
       z-index: 1000;
-      background: #1a1d23;
-      border-bottom: 2px solid #2563eb;
-      padding: 10px 20px;
-      margin-bottom: 16px;
+      height: 44px;
+      background: rgba(26, 29, 35, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1.5px solid #2563eb;
+      padding: 0 16px;
+      margin-bottom: 14px;
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+      gap: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.45);
+      overflow-x: auto;
     }
     .top-actions-info {
       color: #e5e7eb;
-      font-size: 13px;
+      font-size: 12px;
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      white-space: nowrap;
     }
     .top-badge {
       background: #2563eb;
       color: #fff;
-      padding: 3px 8px;
-      border-radius: 5px;
-      font-weight: bold;
-      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 10.5px;
+      letter-spacing: 0.3px;
     }
     .top-tip {
       color: #9ca3af;
-      font-size: 12px;
+      font-size: 11px;
     }
     .top-buttons {
       display: flex;
-      gap: 8px;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .zoom-group {
+      display: inline-flex;
+      align-items: center;
+      background: #111318;
+      border: 1px solid #2d333f;
+      border-radius: 5px;
+      padding: 1px;
+      margin-right: 4px;
+    }
+    .zoom-btn {
+      background: transparent;
+      color: #e5e7eb;
+      border: none;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 4px;
+    }
+    .zoom-btn:hover {
+      background: #2563eb;
+      color: #fff;
+    }
+    .zoom-label {
+      color: #93c5fd;
+      font-size: 11px;
+      font-weight: 700;
+      min-width: 38px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .navbar-restore-btn {
+      display: none;
+      position: fixed;
+      top: 10px;
+      right: 12px;
+      z-index: 1001;
+      background: #1a1d23;
+      color: #e5e7eb;
+      border: 1px solid #2563eb;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    }
+    .pages-wrapper {
+      transform-origin: top center;
+    }
+    @media (max-width: 820px) {
+      .top-tip { display: none; }
     }
     .btn {
       cursor: pointer;
       border: none;
       border-radius: 5px;
-      padding: 7px 14px;
-      font-size: 12px;
+      padding: 5px 10px;
+      font-size: 11.5px;
       font-weight: 600;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+      white-space: nowrap;
       transition: all 0.15s ease;
     }
     .btn-primary {
@@ -790,6 +851,9 @@ class HtmlRelatorioService {
       .no-print {
         display: none !important;
       }
+      .pages-wrapper {
+        zoom: 1 !important;
+      }
       .page-container {
         width: 100% !important;
         max-width: 100% !important;
@@ -812,25 +876,37 @@ class HtmlRelatorioService {
 </head>
 <body>
 
-  <!-- BARRA DE AÇÕES FIXA NO TOPO (OCULTA AO IMPRIMIR) -->
-  <div class="top-actions-bar no-print">
+  <!-- NAVBAR COMPACTA NO TOPO (OCULTA AO IMPRIMIR) -->
+  <nav class="top-actions-bar no-print" id="editor-navbar">
     <div class="top-actions-info">
-      <span class="top-badge">✏️ MODO DE EDIÇÃO ATIVO</span>
-      <span><b>Relatório Interativo:</b> Clique em qualquer texto, tabela ou valor para editar diretamente.</span>
-      <span class="top-tip">Todas as alterações serão incluídas no PDF ao imprimir.</span>
+      <span class="top-badge">✏️ MODO EDIÇÃO</span>
+      <span class="top-tip">Clique em qualquer texto ou tabela para editar</span>
     </div>
     <div class="top-buttons">
+      <div class="zoom-group" title="Zoom somente nas páginas do relatório">
+        <button class="zoom-btn" onclick="alterarZoom(-0.1)" title="Diminuir zoom">−</button>
+        <span class="zoom-label" id="zoom-label" onclick="resetarZoom()" title="Voltar para 100%">100%</span>
+        <button class="zoom-btn" onclick="alterarZoom(0.1)" title="Aumentar zoom">+</button>
+      </div>
       <button class="btn btn-secondary" onclick="adicionarKpi()">
-        ➕ Adicionar KPI
+        ➕ KPI
       </button>
       <button class="btn btn-success" onclick="salvarComoArquivoHtml()">
         💾 Baixar HTML
       </button>
       <button class="btn btn-primary" onclick="window.print()">
-        🖨️ Imprimir / Salvar em PDF
+        🖨️ Imprimir / PDF
+      </button>
+      <button class="btn btn-secondary" onclick="alternarNavbar(false)" title="Ocultar barra">
+        ✕
       </button>
     </div>
-  </div>
+  </nav>
+  <button class="navbar-restore-btn no-print" id="navbar-restore-btn" onclick="alternarNavbar(true)">
+    ✏️ Mostrar Barra
+  </button>
+
+  <div id="report-pages" class="pages-wrapper">
 
   <!-- ═══════════════════════════════════════════════════════════════ -->
   <!-- PÁGINA 1: RELATÓRIO EXECUTIVO DE DESGASTE                       -->
@@ -841,7 +917,7 @@ class HtmlRelatorioService {
     <div class="report-header">
       <div>
         <div class="report-title-main" contenteditable="true">
-          ${equipamento.nome.toUpperCase()} — ANÁLISE DE DESGASTE
+          ${equipamento.nome} — ANÁLISE DE DESGASTE
         </div>
         <div class="report-title-sub" contenteditable="true">
           ${equipamento.tipo == TipoEquipamento.conico ? 'Britador Cônico' : 'Britador de Mandíbula'} · Componentes de Desgaste: $componentesNomes
@@ -1060,7 +1136,7 @@ class HtmlRelatorioService {
               <li>Alinhar a requisição e a parada com a manutenção preventiva para a data prevista indicada (${horasComp != null ? dateFormat.format(dtPrevComp) : 'a definir'}).</li>
               <li>Inspecionar a estabilidade da carcaça e a câmara de britagem durante as intervenções mecânicas.</li>
               <li>Verificar possíveis trincas, deformações, desprendimentos e outras anomalias durante as inspeções.
-              <b>Observação:</b> Devemos manter atenção quanto a altura do guarda pó, pois é um fator determinante para a troca do revestimento que por sua vez, a tolerância da altura é de XX mm para o ${equipamento.id}.</li>
+              <b>Observação:</b> Devemos manter atenção quanto a altura do guarda pó, pois é um fator determinante para a troca do revestimento que por sua vez, a tolerância da altura é de ${equipamento.guardaPo} para o ${equipamento.id}.</li>
             </ol>
           </div>
 
@@ -1189,11 +1265,34 @@ class HtmlRelatorioService {
     </div>
 
   </div>
+  </div>
 
   <!-- ═══════════════════════════════════════════════════════════════ -->
-  <!-- SCRIPTS JAVASCRIPT: PLACE, KPIS E SALVAR/IMPRIMIR    -->
+  <!-- SCRIPTS JAVASCRIPT: ZOOM, KPIS E SALVAR/IMPRIMIR    -->
   <!-- ═══════════════════════════════════════════════════════════════ -->
   <script>
+    let currentZoom = 1.0;
+    function aplicarZoom() {
+      const pages = document.getElementById('report-pages');
+      const lbl = document.getElementById('zoom-label');
+      if (pages) pages.style.zoom = currentZoom;
+      if (lbl) lbl.textContent = Math.round(currentZoom * 100) + '%';
+    }
+    function alterarZoom(delta) {
+      currentZoom = Math.min(1.6, Math.max(0.5, +(currentZoom + delta).toFixed(2)));
+      aplicarZoom();
+    }
+    function resetarZoom() {
+      currentZoom = 1.0;
+      aplicarZoom();
+    }
+    function alternarNavbar(mostrar) {
+      const nav = document.getElementById('editor-navbar');
+      const btn = document.getElementById('navbar-restore-btn');
+      if (nav) nav.style.display = mostrar ? 'flex' : 'none';
+      if (btn) btn.style.display = mostrar ? 'none' : 'inline-block';
+    }
+
     let kpiCount = ${initialKpis.length};
 
     function adicionarKpi() {
@@ -1232,6 +1331,10 @@ class HtmlRelatorioService {
       const clone = document.documentElement.cloneNode(true);
       const topBar = clone.querySelector('.top-actions-bar');
       if (topBar) topBar.remove();
+      const restoreBtn = clone.querySelector('.navbar-restore-btn');
+      if (restoreBtn) restoreBtn.remove();
+      const pagesWrapper = clone.querySelector('#report-pages');
+      if (pagesWrapper) pagesWrapper.style.zoom = '1';
       const deleteButtons = clone.querySelectorAll('.kpi-delete-btn');
       deleteButtons.forEach(btn => btn.remove());
       const editButtons = clone.querySelectorAll('.kpi-section-title button');

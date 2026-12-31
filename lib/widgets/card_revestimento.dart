@@ -21,6 +21,7 @@ class CardRevestimento extends StatefulWidget {
   final Function(String eventoId)? onRemoverEventoMandibula;
   final VoidCallback onDescartar;
   final VoidCallback onExcluir;
+  final bool podeEditar;
 
   const CardRevestimento({
     super.key,
@@ -32,6 +33,7 @@ class CardRevestimento extends StatefulWidget {
     this.onRemoverEventoMandibula,
     required this.onDescartar,
     required this.onExcluir,
+    this.podeEditar = false,
   });
 
   @override
@@ -269,8 +271,9 @@ class _CardRevestimentoState extends State<CardRevestimento> {
                   ),
                 ),
 
-                // Menu de ações
-                PopupMenuButton<String>(
+                // Menu de ações (apenas modo editor)
+                if (widget.podeEditar)
+                  PopupMenuButton<String>(
                   icon: Icon(
                     Icons.more_vert,
                     color: colors.textSecondary,
@@ -315,7 +318,7 @@ class _CardRevestimentoState extends State<CardRevestimento> {
                       ),
                     ),
                   ],
-                ),
+                  ),
               ],
             ),
             const SizedBox(height: 14),
@@ -522,7 +525,7 @@ class _CardRevestimentoState extends State<CardRevestimento> {
               const SizedBox(height: 12),
 
               // Botão Principal: Nova Medição Ultrassom
-              if (isAtivo)
+              if (isAtivo && widget.podeEditar)
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
@@ -772,7 +775,7 @@ class _CardRevestimentoState extends State<CardRevestimento> {
           _buildTimelineEventosMandibula(dateFormat, colors),
         ],
 
-        if (isAtivo && widget.onNovoEventoMandibula != null) ...[
+        if (isAtivo && widget.podeEditar && widget.onNovoEventoMandibula != null) ...[
           const SizedBox(height: 12),
           Row(
             children: [
@@ -919,7 +922,7 @@ class _CardRevestimentoState extends State<CardRevestimento> {
                     ],
                   ),
                 ),
-                if (widget.onRemoverEventoMandibula != null)
+                if (widget.podeEditar && widget.onRemoverEventoMandibula != null)
                   IconButton(
                     icon: Icon(
                       Icons.close,
@@ -1062,7 +1065,8 @@ class _CardRevestimentoState extends State<CardRevestimento> {
                     ],
                   ),
                 ),
-                if (widget.ciclo.medicoes.length > 1 &&
+                if (widget.podeEditar &&
+                    widget.ciclo.medicoes.length > 1 &&
                     m.tipo != TipoMedicao.inicial)
                   IconButton(
                     icon: Icon(

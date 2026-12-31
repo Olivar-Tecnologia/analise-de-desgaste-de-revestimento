@@ -8,6 +8,7 @@ import 'models/equipamento.dart';
 import 'models/evento_mandibula.dart';
 import 'models/medicao.dart';
 import 'models/registro_troca.dart';
+import 'services/auth_service.dart';
 import 'services/calculo_service.dart';
 import 'services/historico_trocas_service.dart';
 import 'services/html_open_service.dart';
@@ -21,9 +22,11 @@ import 'widgets/card_revestimento.dart';
 import 'widgets/dashboard_cockpit_view.dart';
 import 'widgets/dialog_descartar_ciclo.dart';
 import 'widgets/dialog_evento_mandibula.dart';
+import 'widgets/dialog_login.dart';
 import 'widgets/dialog_nova_medicao.dart';
 import 'widgets/dialog_novo_ciclo.dart';
 import 'widgets/dialog_relatorio_opcoes.dart';
+import 'widgets/dialog_trocar_senha.dart';
 import 'widgets/historico_trocas_view.dart';
 
 void main() async {
@@ -33,6 +36,7 @@ void main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    await authService.init();
   } catch (e, stack) {
     debugPrint('Erro ao inicializar Firebase: $e\n$stack');
   }
@@ -116,7 +120,42 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
+  bool _verificarPermissaoEdicao() {
+    if (authService.podeEditar) return true;
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Modo visualizador: faça login para realizar alterações.'),
+          backgroundColor: Color(0xFFF59E0B),
+        ),
+      );
+    }
+    return false;
+  }
+
+  Future<void> _abrirModalLogin() async {
+    final logado = await showDialog<bool>(
+      context: context,
+      builder: (_) => const DialogLogin(),
+    );
+    if (logado == true || authService.podeEditar) {
+      await _carregarDados();
+    }
+  }
+
+  Future<void> _abrirModalTrocarSenhaObrigatoria() async {
+    final trocou = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const DialogTrocarSenhaObrigatoria(),
+    );
+    if (trocou == true) {
+      await _carregarDados();
+    }
+  }
+
   Future<void> _adicionarCiclo(CicloRevestimento novoCiclo) async {
+    if (!_verificarPermissaoEdicao()) return;
     try {
       await StorageService.salvarCiclo(novoCiclo);
       await StorageService.salvarRegistroTroca(
@@ -146,6 +185,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _adicionarMedicao(String cpf, Medicao medicao) async {
+    if (!_verificarPermissaoEdicao()) return;
     try {
       await StorageService.adicionarMedicao(cpf, medicao);
       await _carregarDados();
@@ -172,6 +212,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _removerMedicao(String cpf, String medicaoId) async {
+    if (!_verificarPermissaoEdicao()) return;
     try {
       await StorageService.removerMedicao(cpf, medicaoId);
       await _carregarDados();
@@ -191,6 +232,7 @@ class _MainScreenState extends State<MainScreen> {
     CicloRevestimento ciclo,
     TipoEventoMandibula tipo,
   ) async {
+    if (!_verificarPermissaoEdicao()) return;
     final horimetroAtual = ciclo.eventosMandibula.isNotEmpty
         ? ciclo.eventosMandibula.last.horimetro
         : (ciclo.horimetroInicialTractian ??
@@ -239,6 +281,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _removerEventoMandibula(String cpf, String eventoId) async {
+    if (!_verificarPermissaoEdicao()) return;
     try {
       await StorageService.removerEventoMandibula(cpf, eventoId);
       await _carregarDados();
@@ -255,6 +298,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _descartarCiclo(CicloRevestimento ciclo) async {
+    if (!_verificarPermissaoEdicao()) return;
     await showDialog<void>(
       context: context,
       builder: (ctx) => DialogDescartarCiclo(
@@ -295,6 +339,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _abrirModalTrocaManual() async {
+    if (!_verificarPermissaoEdicao()) return;
     await showDialog<void>(
       context: context,
       builder: (ctx) => DialogDescartarCiclo(
@@ -328,6 +373,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _editarRegistroTroca(RegistroTroca registro) async {
+    if (!_verificarPermissaoEdicao()) return;
     await showDialog<void>(
       context: context,
       builder: (ctx) => DialogDescartarCiclo(
@@ -381,6 +427,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _excluirRegistroTroca(String id) async {
+    if (!_verificarPermissaoEdicao()) return;
     try {
       await StorageService.excluirRegistroTroca(id);
       await _carregarDados();
@@ -397,6 +444,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Future<void> _excluirCiclo(String cpf) async {
+    if (!_verificarPermissaoEdicao()) return;
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -448,6 +496,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _abrirModalNovoCiclo(Equipamento equip) {
+    if (!_verificarPermissaoEdicao()) return;
     showDialog(
       context: context,
       builder: (ctx) => DialogNovoCiclo(
@@ -460,6 +509,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _abrirModalNovaMedicao(CicloRevestimento ciclo) {
+    if (!_verificarPermissaoEdicao()) return;
     showDialog(
       context: context,
       builder: (ctx) => DialogNovaMedicao(
@@ -549,6 +599,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   void _abrirModalEditarHorimetro(Equipamento equip) {
+    if (!_verificarPermissaoEdicao()) return;
     final ctrl = TextEditingController(
       text: equip.horimetroAtual.toStringAsFixed(0),
     );
@@ -602,7 +653,11 @@ class _MainScreenState extends State<MainScreen> {
                       ? e.copyWith(horimetroAtual: novoH)
                       : e;
                 }).toList();
-                await StorageService.salvarEquipamentos(atualizados);
+                await StorageService.salvarEquipamentos(
+                  atualizados,
+                  resumoAuditoria:
+                      'Atualização de horímetro ${equip.id}: ${novoH.toStringAsFixed(0)}h',
+                );
                 await _carregarDados();
                 if (mounted) Navigator.of(ctx).pop();
               }
@@ -642,7 +697,11 @@ class _MainScreenState extends State<MainScreen> {
         )
         .toList();
 
-    return Scaffold(
+    return AnimatedBuilder(
+      animation: authService,
+      builder: (context, _) {
+        final podeEditar = authService.podeEditar;
+        return Scaffold(
       appBar: AppBar(
         title: Row(
           children: [
@@ -652,18 +711,25 @@ class _MainScreenState extends State<MainScreen> {
               size: 24,
             ),
             const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
-                Text(
-                  'Vida Útil de Revestimento',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                Text(
-                  'Controle & Rastreabilidade CPF (EECCSSAA)',
-                  style: TextStyle(fontSize: 11, color: Color(0xFF9CA3AF)),
-                ),
-              ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: const [
+                  Text(
+                    'Vida Útil de Revestimento',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    'Controle & Rastreabilidade CPF (EECCSSAA)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: Color(0xFF9CA3AF)),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -693,6 +759,126 @@ class _MainScreenState extends State<MainScreen> {
           ),
         ),
         actions: [
+          if (MediaQuery.of(context).size.width >= 900)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+              child: podeEditar
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.success.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: colors.success.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.verified_user_outlined,
+                            size: 14,
+                            color: colors.success,
+                          ),
+                          const SizedBox(width: 6),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 180),
+                            child: Text(
+                              'Editor: ${authService.usuarioNome ?? authService.usuarioEmail ?? ''}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: colors.success,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.border.withValues(alpha: 0.4),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.visibility_outlined,
+                            size: 14,
+                            color: colors.textSecondary,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Modo Visualizador',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+            child: podeEditar
+                ? OutlinedButton.icon(
+                    onPressed: () async {
+                      await authService.sair();
+                    },
+                    icon: const Icon(Icons.logout, size: 15),
+                    label: const Text('Sair'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: colors.danger,
+                      side: BorderSide(
+                        color: colors.danger.withValues(alpha: 0.5),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      textStyle: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  )
+                : ElevatedButton.icon(
+                    onPressed: authService.trocaSenhaObrigatoria
+                        ? _abrirModalTrocarSenhaObrigatoria
+                        : _abrirModalLogin,
+                    icon: Icon(
+                      authService.trocaSenhaObrigatoria
+                          ? Icons.password_outlined
+                          : Icons.login,
+                      size: 15,
+                    ),
+                    label: Text(
+                      authService.trocaSenhaObrigatoria
+                          ? 'Definir Nova Senha'
+                          : 'Entrar',
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: authService.trocaSenhaObrigatoria
+                          ? colors.warning
+                          : colors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      textStyle: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+          ),
           AnimatedBuilder(
             animation: themeController,
             builder: (ctx, _) {
@@ -745,6 +931,7 @@ class _MainScreenState extends State<MainScreen> {
                             equipamentos: _equipamentos,
                             registros: _historicoTrocas,
                             ciclos: _ciclos,
+                            podeEditar: podeEditar,
                             onRegistrarTrocaManual: _abrirModalTrocaManual,
                             onRegistrarTrocaCiclo: _descartarCiclo,
                             onEditarRegistro: _editarRegistroTroca,
@@ -752,6 +939,8 @@ class _MainScreenState extends State<MainScreen> {
                           )
                         : const CalculadoraAvulsaView())),
       ),
+    );
+      },
     );
   }
 
@@ -862,6 +1051,7 @@ class _MainScreenState extends State<MainScreen> {
         CardEquipamento(
           equipamento: equipAtual,
           ciclosAtivos: ciclosAtivos,
+          podeEditar: authService.podeEditar,
           onInstalarNovo: () => _abrirModalNovoCiclo(equipAtual),
           onAtualizarHorimetro: () => _abrirModalEditarHorimetro(equipAtual),
           onGerarRelatorio: () =>
@@ -938,16 +1128,18 @@ class _MainScreenState extends State<MainScreen> {
                   'Nenhum revestimento ativo montado neste britador.',
                   style: TextStyle(fontSize: 14, color: Color(0xFF9CA3AF)),
                 ),
-                const SizedBox(height: 14),
-                ElevatedButton.icon(
-                  onPressed: () => _abrirModalNovoCiclo(equipAtual),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Registrar Montagem com CPF'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
-                    foregroundColor: Colors.white,
+                if (authService.podeEditar) ...[
+                  const SizedBox(height: 14),
+                  ElevatedButton.icon(
+                    onPressed: () => _abrirModalNovoCiclo(equipAtual),
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text('Registrar Montagem com CPF'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF2563EB),
+                      foregroundColor: Colors.white,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           )
@@ -956,6 +1148,7 @@ class _MainScreenState extends State<MainScreen> {
             (c) => CardRevestimento(
               ciclo: c,
               historicoTrocas: _historicoTrocas,
+              podeEditar: authService.podeEditar,
               onNovaMedicao: () => _abrirModalNovaMedicao(c),
               onRemoverMedicao: (mId) => _removerMedicao(c.cpf, mId),
               onNovoEventoMandibula: (tipo) =>
