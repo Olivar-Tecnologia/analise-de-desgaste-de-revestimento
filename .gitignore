@@ -56,7 +56,6 @@ firestore-debug.log*
 deploy.bat
 deploy.ps1
 /firebase.json
-.github
 .firebaserc
 
 # OS & Editor files
